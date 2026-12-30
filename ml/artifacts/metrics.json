@@ -1,0 +1,74 @@
+{
+  "engine1_rsl": {
+    "model": "Physics-Informed XGBoost Ensemble (Q10 + VPD + LTS features)",
+    "train_rows": 4000,
+    "test_rows": 1000,
+    "metrics": {
+      "rsl_days": {
+        "mae": 4.3887,
+        "rmse": 6.0508,
+        "r2": 0.9916
+      },
+      "shrinkage_pct": {
+        "mae": 0.3396,
+        "rmse": 0.4322,
+        "r2": 0.9741
+      },
+      "sugar_spike_risk": {
+        "mae": 0.0279,
+        "rmse": 0.0401,
+        "r2": 0.923
+      }
+    },
+    "provenance": "ICAR-CPRI calibrated Q10/Arrhenius synthetic chamber telemetry (pilot recalibration ready)"
+  },
+  "engine3a_forecast": {
+    "model": "Conformalized LightGBM Quantile Regression (CQR P10 / P50 / P90)",
+    "markets": [
+      "Agra",
+      "Farrukhabad",
+      "Kanpur",
+      "Lucknow",
+      "Delhi Azadpur",
+      "Kolkata"
+    ],
+    "horizons_days": [
+      30,
+      60,
+      90
+    ],
+    "metrics": {
+      "h30_days": {
+        "mae_p50_inr_qtl": 95.56,
+        "pinball_loss": {
+          "p10": 21.52,
+          "p50": 47.78,
+          "p90": 21.45
+        },
+        "cqr_offset_inr_qtl": 122.2,
+        "interval_coverage_80pct": 0.887
+      },
+      "h60_days": {
+        "mae_p50_inr_qtl": 78.87,
+        "pinball_loss": {
+          "p10": 24.15,
+          "p50": 39.43,
+          "p90": 19.38
+        },
+        "cqr_offset_inr_qtl": 150.27,
+        "interval_coverage_80pct": 0.986
+      },
+      "h90_days": {
+        "mae_p50_inr_qtl": 96.6,
+        "pinball_loss": {
+          "p10": 22.04,
+          "p50": 48.3,
+          "p90": 18.43
+        },
+        "cqr_offset_inr_qtl": 104.67,
+        "interval_coverage_80pct": 0.826
+      }
+    },
+    "provenance": "Agmarknet-profile seasonal UP mandi series (2023\u20132026); drop-in compatible with live data.gov.in API"
+  }
+}
