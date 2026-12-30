@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+*.db
+backend/.admin_bootstrap_credentials.txt
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Secrets / OS
+.env
+.DS_Store
+Thumbs.db

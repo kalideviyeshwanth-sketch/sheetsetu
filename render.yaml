@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: sheetsetu-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: SHEETSETU_ADMIN_EMAIL
+        value: admin@sheetsetu.in
+      - key: SHEETSETU_ADMIN_PASSWORD
+        sync: false

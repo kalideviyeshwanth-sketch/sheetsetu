@@ -1,0 +1,25 @@
+services:
+  backend:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - SHEETSETU_ADMIN_EMAIL=${SHEETSETU_ADMIN_EMAIL:-admin@sheetsetu.in}
+      - SHEETSETU_ADMIN_PASSWORD=${SHEETSETU_ADMIN_PASSWORD:-}
+    volumes:
+      - sheetsetu_db:/app/backend
+    restart: unless-stopped
+
+  frontend:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+    command: sh -c "npm install && npm run build && npm run preview -- --host 0.0.0.0 --port 5173"
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  sheetsetu_db:

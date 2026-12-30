@@ -1,0 +1,897 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SheetSetu — Hack Uttar Pradesh 2026 Stage 1 Deck</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #070b12;
+      --surface: #0f172a;
+      --surface-2: #111c33;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --emerald: #10b981;
+      --sky: #38bdf8;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #03060a;
+      color: var(--text);
+      padding: 24px 0 80px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+    .toolbar {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid #334155;
+      backdrop-filter: blur(8px);
+      border-radius: 999px;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--muted);
+      z-index: 50;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+    }
+    .toolbar button {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .toolbar button.primary {
+      background: var(--emerald);
+      color: #052e16;
+      border-color: var(--emerald);
+    }
+
+    .slide {
+      width: 1280px;
+      height: 720px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 46px 56px 40px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+      background-image:
+        linear-gradient(to right, rgba(148,163,184,0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148,163,184,0.035) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+
+    .slide::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 88% 12%, rgba(16,185,129,0.11), transparent 38%),
+                  radial-gradient(circle at 12% 88%, rgba(56,189,248,0.07), transparent 35%);
+      pointer-events: none;
+    }
+
+    .slide > * { position: relative; z-index: 1; }
+
+    .slide-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .kicker {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--emerald);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .kicker::before {
+      content: "";
+      width: 18px;
+      height: 2px;
+      background: var(--emerald);
+    }
+    .badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: rgba(15,23,42,0.85);
+      color: #cbd5e1;
+    }
+
+    h1 {
+      font-size: 62px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.04;
+      color: #f8fafc;
+    }
+    h2 {
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: #f8fafc;
+      margin-bottom: 18px;
+    }
+    h3 {
+      font-size: 15px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 6px;
+    }
+    p.lead {
+      font-size: 19px;
+      line-height: 1.48;
+      color: #cbd5e1;
+      max-width: 820px;
+    }
+
+    .body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+
+    .card {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .card.accent-emerald { border-color: rgba(16,185,129,0.45); background: rgba(6,78,59,0.16); }
+    .card.accent-sky { border-color: rgba(56,189,248,0.4); background: rgba(12,74,110,0.14); }
+    .card.accent-amber { border-color: rgba(245,158,11,0.42); background: rgba(120,53,15,0.16); }
+    .card.accent-red { border-color: rgba(239,68,68,0.42); background: rgba(127,29,29,0.15); }
+
+    .stat-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 36px;
+      font-weight: 700;
+      line-height: 1.1;
+      margin-bottom: 6px;
+    }
+    .stat-label { font-size: 13px; color: var(--muted); line-height: 1.38; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      background: rgba(15,23,42,0.92);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    th {
+      text-align: left;
+      padding: 12px 16px;
+      background: #0b1220;
+      color: #94a3b8;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 13px 16px;
+      border-bottom: 1px solid rgba(30,41,59,0.75);
+      color: #cbd5e1;
+      vertical-align: top;
+      line-height: 1.38;
+    }
+    tr:last-child td { border-bottom: none; }
+    td.strong { color: #f8fafc; font-weight: 600; }
+    td.win { color: #6ee7b7; font-weight: 600; background: rgba(16,185,129,0.06); }
+
+    ul.clean { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+    ul.clean li {
+      font-size: 14px;
+      color: #cbd5e1;
+      padding-left: 18px;
+      position: relative;
+      line-height: 1.42;
+    }
+    ul.clean li::before {
+      content: "▸";
+      position: absolute;
+      left: 0;
+      color: var(--emerald);
+      font-weight: 700;
+    }
+
+    .crate-img {
+      width: 100%;
+      height: 126px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      margin-bottom: 10px;
+    }
+
+    .pill {
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+    .pill-em { background: rgba(16,185,129,0.18); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.4); }
+    .pill-am { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+    .pill-rd { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
+    .pill-sk { background: rgba(56,189,248,0.18); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.4); }
+
+    .foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: #64748b;
+      border-top: 1px solid rgba(30,41,59,0.85);
+      padding-top: 12px;
+      margin-top: 16px;
+    }
+
+    .hero-mini-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .mini-lot {
+      height: 36px;
+      border-radius: 5px;
+      border: 1px solid;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 600;
+    }
+    .lot-g { background: rgba(16,185,129,0.2); border-color: rgba(16,185,129,0.55); color: #a7f3d0; }
+    .lot-a { background: rgba(245,158,11,0.2); border-color: rgba(245,158,11,0.55); color: #fde68a; }
+    .lot-r { background: rgba(239,68,68,0.24); border-color: rgba(239,68,68,0.6); color: #fecaca; }
+
+    .wa-card {
+      background: #0b1f1a;
+      border: 1px solid rgba(16,185,129,0.45);
+      border-radius: 12px;
+      padding: 16px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #ecfdf5;
+    }
+
+    @media print {
+      @page { size: 1280px 720px; margin: 0; }
+      body { padding: 0; gap: 0; background: var(--bg); }
+      .toolbar { display: none !important; }
+      .slide {
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        page-break-after: always;
+        break-after: page;
+      }
+      .slide:last-of-type { page-break-after: auto; break-after: auto; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- SLIDE 1: TITLE -->
+  <section class="slide" id="s1">
+    <div class="slide-top">
+      <div class="kicker">Hack Uttar Pradesh 2026 · Arena 03</div>
+      <div class="badge">AgriTech + Climate Resilience</div>
+    </div>
+    <div class="body">
+      <div class="grid-2" style="align-items: center; gap: 38px;">
+        <div>
+          <h1 style="margin-bottom: 18px;">Sheet<span style="color: var(--emerald);">Setu</span></h1>
+          <p class="lead" style="margin-bottom: 24px;">
+            Biological Shelf-Life, Abandonment-Risk &amp; <strong style="color:#f8fafc;">FEFO Liquidation Engine</strong> for Uttar Pradesh’s Potato Cold Storages (<em>Sheetgrahs</em>).
+          </p>
+          <p style="font-size: 14px; color: var(--muted); line-height: 1.5; margin-bottom: 24px;">
+            Replacing blind wall thermometers &amp; FIFO hoarding with physics-informed XGBoost decay modeling, OpenCV crate defect grading, conformalized mandi quantile forecasting, and linear-program dispatch optimization.
+          </p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <span class="pill pill-em">XGBoost Q₁₀ RSL</span>
+            <span class="pill pill-sk">OpenCV Defect CV</span>
+            <span class="pill pill-am">CQR LightGBM P10/P50/P90</span>
+            <span class="pill pill-rd">SciPy HiGHS LP</span>
+          </div>
+        </div>
+        <div class="card" style="padding: 22px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <span class="mono" style="font-size:11px; color: var(--sky);">AGRA PILOT · 6 CHAMBERS · 60 LOTS (1,166 MT)</span>
+            <span class="pill pill-em">● LIVE TWIN</span>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:14px;">
+            <div style="background:#070b12; border:1px solid #1e293b; border-radius:8px; padding:12px;">
+              <div class="mono" style="font-size:10px; color:#94a3b8;">FEFO GAIN VS FIFO</div>
+              <div class="mono" style="font-size:24px; font-weight:700; color:var(--emerald);">₹80.17L</div>
+            </div>
+            <div style="background:#070b12; border:1px solid #1e293b; border-radius:8px; padding:12px;">
+              <div class="mono" style="font-size:10px; color:#94a3b8;">8h OUTAGE @ 44°C</div>
+              <div class="mono" style="font-size:24px; font-weight:700; color:var(--amber);">86.8d → 20.9d</div>
+            </div>
+          </div>
+          <div class="mono" style="font-size:10px; color:#64748b; margin-bottom:4px;">CHAMBER FLOOR HEAT MATRIX (LIVE ARI SCORE)</div>
+          <div class="hero-mini-grid">
+            <div class="mini-lot lot-g">124d</div><div class="mini-lot lot-g">118d</div><div class="mini-lot lot-g">106d</div><div class="mini-lot lot-a">68d</div><div class="mini-lot lot-g">94d</div>
+            <div class="mini-lot lot-g">112d</div><div class="mini-lot lot-a">57d</div><div class="mini-lot lot-r">21d</div><div class="mini-lot lot-r">18d</div><div class="mini-lot lot-a">62d</div>
+            <div class="mini-lot lot-a">48d</div><div class="mini-lot lot-r">14d</div><div class="mini-lot lot-g">102d</div><div class="mini-lot lot-g">131d</div><div class="mini-lot lot-r">19d</div>
+          </div>
+          <div style="margin-top:14px; font-size:12px; color:#94a3b8;">
+            <strong style="color:#f8fafc;">Every November, farmers abandon sacks in Agra.</strong> SheetSetu flags risk 90 days early and routes stock to profit.
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <span>SheetSetu · Bridge Between Cold Storage &amp; Market</span>
+      <span class="mono">01 / 08</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 2: UP CRISIS -->
+  <section class="slide" id="s2">
+    <div class="slide-top">
+      <div class="kicker">01 · The Real-World UP Crisis</div>
+      <div class="badge">2024–2026 Verified Data</div>
+    </div>
+    <div class="body">
+      <h2>Millions of Potato Sacks Are Abandoned Inside UP Cold Storages</h2>
+      <div class="grid-4" style="margin-bottom: 24px;">
+        <div class="card accent-sky">
+          <div class="stat-num" style="color:var(--sky);">33–38%</div>
+          <div class="stat-label">Share of India’s potato output from Uttar Pradesh (24+ MMT/yr).</div>
+        </div>
+        <div class="card accent-emerald">
+          <div class="stat-num" style="color:var(--emerald);">450+</div>
+          <div class="stat-label">Cold storages in <strong>Agra alone</strong> (75,000+ ha) within UP’s ~15 MMT capacity.</div>
+        </div>
+        <div class="card accent-amber">
+          <div class="stat-num" style="color:var(--amber);">₹11 vs ₹4</div>
+          <div class="stat-label">Cultivation cost/kg (+₹130/50-kg rent) vs. glut crash wholesale prices/kg.</div>
+        </div>
+        <div class="card accent-red">
+          <div class="stat-num" style="color:var(--red);">₹17k–19k</div>
+          <div class="stat-label">Net farmer loss per hectare — triggering November abandonment crises.</div>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <h3 style="color:var(--amber);">1. Chamber Biology Blindness</h3>
+          <p style="font-size:13.5px; color:#94a3b8; line-height:1.48;">
+            Operators read a single wall thermometer (e.g., 2.5°C). They cannot see <strong style="color:#e2e8f0;">low-temperature sweetening</strong> ruining <em>Chipsona-1</em> processing grade, VPD moisture shrinkage, or cumulative UPPCL feeder outage shock.
+          </p>
+        </div>
+        <div class="card">
+          <h3 style="color:var(--sky);">2. Visual Defect Blindness</h3>
+          <p style="font-size:13.5px; color:#94a3b8; line-height:1.48;">
+            Manual peeking misses early <strong style="color:#e2e8f0;">chlorophyll greening</strong>, apical sprouting, and soft-rot pockets inside table varieties (<em>Kufri Bahar</em>) — yet ₹5 lakh rack camera retrofits are unaffordable for rural sheetgrahs.
+          </p>
+        </div>
+        <div class="card">
+          <h3 style="color:var(--red);">3. Economic Break-Even Blindness</h3>
+          <p style="font-size:13.5px; color:#94a3b8; line-height:1.48;">
+            Farmers hoard blindly on FIFO until accruing rent + freight exceed spot mandi value. By expiry in November, walking away feels cheaper — forcing operators to <strong style="color:#e2e8f0;">dump rotting stock</strong>.
+          </p>
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <span>Agra · Farrukhabad · Kannauj · Kanpur Potato Belt</span>
+      <span class="mono">02 / 08</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 3: INNOVATION (FIFO -> FEFO) -->
+  <section class="slide" id="s3">
+    <div class="slide-top">
+      <div class="kicker">02 · Innovation &amp; Differentiation</div>
+      <div class="badge">Rubric: Innovation (25%)</div>
+    </div>
+    <div class="body">
+      <h2>Shifting UP Sheetgrahs From Blind FIFO to Biological, Economic FEFO</h2>
+      <p class="lead" style="font-size:16px; margin-bottom:20px;">
+        Generic hackathon entries stop at temperature-threshold alerts or LLM chatbots. SheetSetu fuses <strong style="color:#f8fafc;">thermodynamics, computer vision, uncertainty-calibrated forecasting, and operations research</strong> into one closed loop.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:18%;">Dimension</th>
+            <th style="width:26%;">Existing Sheetgrah / IoT</th>
+            <th style="width:22%;">Generic Agri Apps / Bots</th>
+            <th style="width:34%;">SheetSetu (Ours)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="strong">Storage Intelligence</td>
+            <td>Wall thermometer (°C) &amp; manual register</td>
+            <td>“Temp &gt; 4°C” SMS toast alert</td>
+            <td class="win">Physics-informed Q₁₀ + XGBoost RSL (days), Shrinkage % &amp; Sugar-Spike Risk</td>
+          </tr>
+          <tr>
+            <td class="strong">Quality Inspection</td>
+            <td>Subjective human spot checks</td>
+            <td>PlantVillage leaf disease classifier</td>
+            <td class="win">1 smartphone crate photo → OpenCV greening, rot, sprouts &amp; size grade feeding ML</td>
+          </tr>
+          <tr>
+            <td class="strong">Mandi Decisioning</td>
+            <td>Phone call to local arhtiya</td>
+            <td>Single-point LSTM price guess</td>
+            <td class="win">Conformalized P10/P50/P90 bands + HiGHS LP optimizing Sell / Hold / Divert B2B</td>
+          </tr>
+          <tr>
+            <td class="strong">Failure Mode</td>
+            <td>November abandonment &amp; rot dumping</td>
+            <td>No break-even / rent math</td>
+            <td class="win">90-day Abandonment Risk Index (ARI) + B2B dehydration/starch salvage floor</td>
+          </tr>
+          <tr>
+            <td class="strong">Last-Mile Access</td>
+            <td>Paper slip (<em>parchi</em>)</td>
+            <td>English Grafana dashboard</td>
+            <td class="win">Zero-app deterministic Hindi WhatsApp &amp; voice advisory with exact ₹ saved</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="foot">
+      <span>Zero generic chatbot wrappers · Deterministic math behind every rupee recommendation</span>
+      <span class="mono">03 / 08</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 4: TECHNICAL ARCHITECTURE -->
+  <section class="slide" id="s4">
+    <div class="slide-top">
+      <div class="kicker">03 · System Architecture &amp; Technical Depth</div>
+      <div class="badge">Rubric: Tech Complexity (30%)</div>
+    </div>
+    <div class="body">
+      <h2>Three-Engine AI &amp; Optimization Pipeline (Zero-Capex Edge)</h2>
+
+      <svg viewBox="0 0 1168 300" style="width:100%; height:290px; background:#0b1220; border:1px solid #1e293b; border-radius:12px; margin-bottom:20px;">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569" />
+          </marker>
+          <marker id="arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#10b981" />
+          </marker>
+        </defs>
+
+        <!-- Column Headers -->
+        <text x="112" y="28" fill="#64748b" font-size="11" font-family="JetBrains Mono" text-anchor="middle">EDGE INPUTS</text>
+        <text x="342" y="28" fill="#64748b" font-size="11" font-family="JetBrains Mono" text-anchor="middle">GATEWAY &amp; STORE</text>
+        <text x="652" y="28" fill="#64748b" font-size="11" font-family="JetBrains Mono" text-anchor="middle">3-ENGINE AI / OR CORE</text>
+        <text x="1010" y="28" fill="#64748b" font-size="11" font-family="JetBrains Mono" text-anchor="middle">DECISION SURFACES</text>
+
+        <!-- Edge -->
+        <rect x="28" y="54" width="168" height="72" rx="9" fill="#0f172a" stroke="#334155" />
+        <text x="112" y="84" fill="#38bdf8" font-size="12" font-weight="700" text-anchor="middle">Chamber Telemetry</text>
+        <text x="112" y="103" fill="#94a3b8" font-size="10.5" text-anchor="middle">Temp · RH · CO₂ · Outages</text>
+
+        <rect x="28" y="148" width="168" height="72" rx="9" fill="#0f172a" stroke="#334155" />
+        <text x="112" y="178" fill="#f59e0b" font-size="12" font-weight="700" text-anchor="middle">Phone Crate Photo</text>
+        <text x="112" y="197" fill="#94a3b8" font-size="10.5" text-anchor="middle">Intake &amp; bi-weekly audits</text>
+
+        <rect x="28" y="236" width="168" height="44" rx="8" fill="#0f172a" stroke="#334155" stroke-dasharray="4 3" />
+        <text x="112" y="262" fill="#94a3b8" font-size="10.5" text-anchor="middle">Agmarknet / data.gov.in</text>
+
+        <!-- Gateway -->
+        <rect x="248" y="64" width="188" height="106" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="1.4" />
+        <text x="342" y="96" fill="#f8fafc" font-size="13" font-weight="700" text-anchor="middle">FastAPI Gateway</text>
+        <text x="342" y="117" fill="#7dd3fc" font-size="10.5" font-family="JetBrains Mono" text-anchor="middle">REST + /ws/telemetry</text>
+        <text x="342" y="138" fill="#94a3b8" font-size="10.5" text-anchor="middle">Chaos Simulator endpoints</text>
+        <text x="342" y="155" fill="#94a3b8" font-size="10" text-anchor="middle">&lt;500 ms portfolio recalc</text>
+
+        <rect x="248" y="192" width="188" height="72" rx="10" fill="#0f172a" stroke="#334155" />
+        <text x="342" y="223" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">SQLite → TimescaleDB</text>
+        <text x="342" y="242" fill="#94a3b8" font-size="10.5" text-anchor="middle">6 chambers · 60 lots ledger</text>
+
+        <!-- ML Core -->
+        <rect x="498" y="48" width="310" height="66" rx="10" fill="#062c22" stroke="#10b981" stroke-width="1.3" />
+        <text x="518" y="75" fill="#6ee7b7" font-size="12" font-weight="700">Engine 2 · OpenCV Defect &amp; Grade CV</text>
+        <text x="518" y="95" fill="#a7f3d0" font-size="10.5">HSV/LAB greening · rot · sprouts · sizing → Grade</text>
+
+        <rect x="498" y="128" width="310" height="68" rx="10" fill="#0c2638" stroke="#38bdf8" stroke-width="1.3" />
+        <text x="518" y="155" fill="#7dd3fc" font-size="12" font-weight="700">Engine 1 · Physics-Informed XGBoost RSL</text>
+        <text x="518" y="175" fill="#bae6fd" font-size="10.5">Q₁₀ thermal dose · VPD · LTS → RSL, shrink, sugar</text>
+
+        <rect x="498" y="210" width="310" height="70" rx="10" fill="#2c1908" stroke="#f59e0b" stroke-width="1.3" />
+        <text x="518" y="237" fill="#fcd34d" font-size="12" font-weight="700">Engine 3 · CQR LightGBM + HiGHS LP</text>
+        <text x="518" y="257" fill="#fde68a" font-size="10.5">P10/P50/P90 bands → Sell/Hold/Divert + ARI 0–100</text>
+
+        <!-- Surfaces -->
+        <rect x="874" y="64" width="268" height="94" rx="10" fill="#0f172a" stroke="#10b981" stroke-width="1.4" />
+        <text x="1008" y="95" fill="#f8fafc" font-size="13" font-weight="700" text-anchor="middle">React Digital Twin</text>
+        <text x="1008" y="116" fill="#94a3b8" font-size="10.5" text-anchor="middle">Heat matrix · Chaos Outage/Crash</text>
+        <text x="1008" y="135" fill="#6ee7b7" font-size="10.5" font-family="JetBrains Mono" text-anchor="middle">FEFO vs FIFO live ₹ delta</text>
+
+        <rect x="874" y="182" width="268" height="84" rx="10" fill="#0b1f1a" stroke="#10b981" />
+        <text x="1008" y="213" fill="#ecfdf5" font-size="13" font-weight="700" text-anchor="middle">Hindi WhatsApp + TTS Card</text>
+        <text x="1008" y="233" fill="#a7f3d0" font-size="10.5" text-anchor="middle">Zero-app farmer action + audio</text>
+        <text x="1008" y="250" fill="#94a3b8" font-size="10" text-anchor="middle">Deterministic numbers (no hallucination)</text>
+
+        <!-- Arrows -->
+        <line x1="196" y1="90" x2="246" y2="96" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)" />
+        <line x1="196" y1="184" x2="246" y2="140" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)" />
+        <line x1="196" y1="258" x2="496" y2="250" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arr)" />
+        <line x1="342" y1="170" x2="342" y2="190" stroke="#475569" stroke-width="1.6" marker-end="url(#arr)" />
+        <line x1="436" y1="96" x2="496" y2="82" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)" />
+        <line x1="436" y1="128" x2="496" y2="156" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)" />
+        <line x1="653" y1="114" x2="653" y2="126" stroke="#10b981" stroke-width="1.8" marker-end="url(#arrG)" />
+        <line x1="653" y1="196" x2="653" y2="208" stroke="#10b981" stroke-width="1.8" marker-end="url(#arrG)" />
+        <line x1="808" y1="162" x2="872" y2="118" stroke="#10b981" stroke-width="1.8" marker-end="url(#arrG)" />
+        <line x1="808" y1="242" x2="872" y2="132" stroke="#10b981" stroke-width="1.8" marker-end="url(#arrG)" />
+        <line x1="808" y1="246" x2="872" y2="226" stroke="#10b981" stroke-width="1.8" marker-end="url(#arrG)" />
+      </svg>
+
+      <div class="grid-3">
+        <div class="card" style="padding:14px 18px;">
+          <div class="mono" style="font-size:11px; color:var(--sky); margin-bottom:4px;">THERMAL DOSE (ARRHENIUS / Q₁₀)</div>
+          <div class="mono" style="font-size:12.5px; color:#f8fafc;">Dose = d · Q₁₀^((T − T_opt) / 10)</div>
+          <div style="font-size:11.5px; color:#94a3b8; margin-top:4px;">Plus Tetens VPD &amp; LTS degree-hours.</div>
+        </div>
+        <div class="card" style="padding:14px 18px;">
+          <div class="mono" style="font-size:11px; color:var(--amber); margin-bottom:4px;">ADAPTIVE AI (PILOT READY)</div>
+          <div class="mono" style="font-size:12.5px; color:#f8fafc;">Physics Prior + Streaming Residuals</div>
+          <div style="font-size:11.5px; color:#94a3b8; margin-top:4px;">Day-1 accuracy; recalibrates per chamber.</div>
+        </div>
+        <div class="card" style="padding:14px 18px;">
+          <div class="mono" style="font-size:11px; color:var(--emerald); margin-bottom:4px;">STACK &amp; DEPLOYABILITY</div>
+          <div class="mono" style="font-size:12.5px; color:#f8fafc;">Python 3.13 · FastAPI · React 18</div>
+          <div style="font-size:11.5px; color:#94a3b8; margin-top:4px;">&lt;10 KB/min telemetry · offline-tolerant.</div>
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <span>Multi-tenant by sheetgrah_id · Zero proprietary paid API lock-in</span>
+      <span class="mono">04 / 08</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 5: VALIDATED METRICS -->
+  <section class="slide" id="s5">
+    <div class="slide-top">
+      <div class="kicker">04 · Verified Model Metrics &amp; Data Honesty</div>
+      <div class="badge">Holdout Benchmarks</div>
+    </div>
+    <div class="body">
+      <h2>Measured Holdout Results — Including Conformal Calibration Fix</h2>
+      <div class="grid-2" style="margin-bottom: 18px;">
+        <div class="card accent-sky">
+          <div class="mono" style="font-size:11px; color:var(--sky); margin-bottom:10px;">ENGINE 1 · PHYSICS-INFORMED XGBOOST (1,000-ROW HOLDOUT)</div>
+          <table style="background:#070b12; font-size:12.5px;">
+            <thead><tr><th>Target</th><th>MAE</th><th>RMSE</th><th>R²</th></tr></thead>
+            <tbody class="mono">
+              <tr><td class="strong" style="font-family:Inter;">RSL (days)</td><td>4.39 d</td><td>6.05 d</td><td style="color:var(--emerald);">0.9916</td></tr>
+              <tr><td class="strong" style="font-family:Inter;">Shrinkage (%)</td><td>0.34%</td><td>0.43%</td><td style="color:var(--emerald);">0.9741</td></tr>
+              <tr><td class="strong" style="font-family:Inter;">Sugar-Spike Risk</td><td>0.028</td><td>0.040</td><td style="color:var(--emerald);">0.9230</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card accent-amber">
+          <div class="mono" style="font-size:11px; color:var(--amber); margin-bottom:10px;">ENGINE 3a · CQR LIGHTGBM (STRICT 180-DAY FUTURE HOLDOUT)</div>
+          <table style="background:#070b12; font-size:12.5px;">
+            <thead><tr><th>Horizon</th><th>MAE (P50)</th><th>Raw Cov.</th><th>CQR Cov.</th></tr></thead>
+            <tbody class="mono">
+              <tr><td class="strong" style="font-family:Inter;">+30 days</td><td>₹95.56/qtl</td><td style="color:#f87171;">38.3%</td><td style="color:var(--emerald);">88.7%</td></tr>
+              <tr><td class="strong" style="font-family:Inter;">+60 days</td><td>₹78.87/qtl</td><td style="color:#f87171;">38.7%</td><td style="color:var(--emerald);">98.6%</td></tr>
+              <tr><td class="strong" style="font-family:Inter;">+90 days</td><td>₹96.60/qtl</td><td style="color:#f87171;">36.6%</td><td style="color:var(--emerald);">82.6%</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom: 14px;">
+        <div class="mono" style="font-size:11px; color:var(--emerald); margin-bottom:10px;">ENGINE 2 · LIVE OPENCV HSV/LAB DEFECT &amp; GRADE CHECK (4 CALIBRATED CRATE PROFILES)</div>
+        <div class="grid-4">
+          <div>
+            <img class="crate-img" src="../ml/sample_crates/healthy_chipsona.png" alt="Healthy Chipsona" />
+            <div style="display:flex; justify-content:space-between; align-items:center;"><strong style="font-size:12.5px;">Healthy</strong><span class="pill pill-em">97.0 · Proc-A</span></div>
+            <div class="mono" style="font-size:11px; color:#94a3b8; margin-top:3px;">Green 0% · Rot 0% · Unif 87%</div>
+          </div>
+          <div>
+            <img class="crate-img" src="../ml/sample_crates/greened_lot.png" alt="Greened Lot" />
+            <div style="display:flex; justify-content:space-between; align-items:center;"><strong style="font-size:12.5px;">Greened</strong><span class="pill pill-am">63.9 · Table-B</span></div>
+            <div class="mono" style="font-size:11px; color:#94a3b8; margin-top:3px;">Green 8.94% · 6 flagged</div>
+          </div>
+          <div>
+            <img class="crate-img" src="../ml/sample_crates/sprouted_bahar.png" alt="Sprouted Bahar" />
+            <div style="display:flex; justify-content:space-between; align-items:center;"><strong style="font-size:12.5px;">Sprouted</strong><span class="pill pill-rd">39.8 · Starch</span></div>
+            <div class="mono" style="font-size:11px; color:#94a3b8; margin-top:3px;">16 sprouts (29.3% risk)</div>
+          </div>
+          <div>
+            <img class="crate-img" src="../ml/sample_crates/bruised_rot_lot.png" alt="Bruised Rot Lot" />
+            <div style="display:flex; justify-content:space-between; align-items:center;"><strong style="font-size:12.5px;">Soft-Rot</strong><span class="pill pill-rd">36.5 · Starch</span></div>
+            <div class="mono" style="font-size:11px; color:#94a3b8; margin-top:3px;">Rot 8.19% · 7 flagged</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="font-size:11.5px; color:#94a3b8; background:#0b1220; border:1px solid #1e293b; border-radius:8px; padding:10px 14px;">
+        <strong style="color:#f8fafc;">Scientific Transparency:</strong> Thermal-decay data is ICAR-CPRI–calibrated synthetic chamber physics; mandi prices follow Agmarknet UP seasonal profiles (drop-in ready for live <span class="mono">data.gov.in</span> API). Removing extrapolating <span class="mono">year_offset</span> + adding split-conformal CQR raised true 80% coverage from ~38% to 82.6–98.6%.
+      </div>
+    </div>
+    <div class="foot">
+      <span>All metrics reproducible via python -m ml.train_rsl &amp; ml.train_forecast</span>
+      <span class="mono">05 / 08</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 6: LIVE CHAOS & UX -->
+  <section class="slide" id="s6">
+    <div class="slide-top">
+      <div class="kicker">05 · Product Experience &amp; Live Chaos Simulator</div>
+      <div class="badge">Rubric: Design &amp; UX (20%)</div>
+    </div>
+    <div class="body">
+      <h2>26-Route SaaS Platform — Built to Stress-Test Live on Stage</h2>
+      <div class="grid-2" style="margin-bottom: 18px;">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+            <h3>1. Sheetgrah Digital Twin &amp; Chaos Bar</h3>
+            <span class="pill pill-sk">WS Live</span>
+          </div>
+          <p style="font-size:13px; color:#94a3b8; line-height:1.48; margin-bottom:12px;">
+            6-chamber live rack matrix colored by ARI. One-click <strong style="color:#fde68a;">8h Power Outage (44°C)</strong> and <strong style="color:#fca5a5;">Crash -30%</strong> stress tests re-run XGBoost + LP in &lt;500 ms.
+          </p>
+          <table style="font-size:12px; background:#070b12;">
+            <thead><tr><th>Scenario</th><th>Avg RSL</th><th>Crit / Watch / OK</th><th>FEFO Gain</th></tr></thead>
+            <tbody class="mono">
+              <tr><td style="font-family:Inter;">Baseline</td><td>86.8 d</td><td>10 / 19 / 31</td><td style="color:var(--emerald);">₹80.17L</td></tr>
+              <tr><td style="font-family:Inter; color:#fcd34d;">8h Outage @44°C</td><td style="color:#fcd34d;">20.9 d</td><td>15 / 26 / 19</td><td style="color:var(--emerald);">₹1.02Cr</td></tr>
+              <tr><td style="font-family:Inter; color:#fca5a5;">+ Crash -30%</td><td style="color:#fca5a5;">20.9 d</td><td>33 / 18 / 9</td><td style="color:var(--emerald);">₹95.16L</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+            <h3>2. Hindi Zero-App Farmer Advisory</h3>
+            <span class="pill pill-em">TTS Audio</span>
+          </div>
+          <div class="wa-card">
+            <div class="mono" style="font-size:10px; color:#6ee7b7; margin-bottom:6px;">WHATSAPP PREVIEW · LOT-401 · FATEHABAD, AGRA</div>
+            नमस्ते सुरेश तिवारी जी। SheetSetu अलर्ट [निगरानी सूचना]: आपका लॉट LOT-401 (Kufri Bahar, 191 बोरी) अभी लगभग <strong>34 दिन</strong> तक सही रहेगा। शुगर जोखिम 8% और ग्रेड <strong>Table-B</strong> है। सर्वोत्तम सलाह: <strong>तुरंत B2B डिहाइड्रेशन खरीदार को भेजें।</strong> अनुमानित शुद्ध भाव: <strong>₹5.91/किलो</strong>। संभावित बचत: <strong>₹81,987</strong>।
+          </div>
+          <div style="font-size:12px; color:#94a3b8; margin-top:10px;">
+            Browser Web Speech Synthesis (<span class="mono">hi-IN</span>) plays natively — zero LLM hallucination in financial math.
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card accent-sky" style="padding:16px 20px;">
+          <h3>3. Real Leaflet + OpenStreetMap Map (/map)</h3>
+          <p style="font-size:13px; color:#cbd5e1; line-height:1.45;">
+            15 mapped UP nodes (6 Agra storages, 6 APMC mandis, 3 B2B processors) with glowing freight corridors, live search, category filters, Map/List toggle &amp; geolocation.
+          </p>
+        </div>
+        <div class="card accent-emerald" style="padding:16px 20px;">
+          <h3>4. Separate Enterprise Admin Console (/admin)</h3>
+          <p style="font-size:13px; color:#cbd5e1; line-height:1.45;">
+            Server-enforced RBAC (401/403 verified), User Management, Live CMS syncing public /faq, Analytics CSV export, Immutable Audit Logs, Pilot Leads &amp; B2B Purchase Orders.
+          </p>
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <span>Production TypeScript + Vite build verified (0 errors) · Industrial Agritech UI</span>
+      <span class="mono">06 / 08</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 7: IMPACT & BUSINESS MODEL -->
+  <section class="slide" id="s7">
+    <div class="slide-top">
+      <div class="kicker">06 · Real-World Impact, Feasibility &amp; Scale</div>
+      <div class="badge">Rubric: Impact (25%)</div>
+    </div>
+    <div class="body">
+      <h2>Conservative Unit Economics Built for Rural UP Adoption</h2>
+      <div class="grid-3" style="margin-bottom: 22px;">
+        <div class="card accent-emerald">
+          <div class="mono" style="font-size:11px; color:var(--emerald); margin-bottom:6px;">MODELED SINGLE-SITE IMPACT*</div>
+          <div class="stat-num" style="color:var(--emerald);">~₹1.5 Cr</div>
+          <div class="stat-label">
+            Per 5,000-MT sheetgrah/season if abandonment &amp; rot drop from <strong>8% → 5%</strong> at ₹10/kg across ~300–500 linked farmers.
+          </div>
+        </div>
+        <div class="card accent-sky">
+          <div class="mono" style="font-size:11px; color:var(--sky); margin-bottom:6px;">ZERO-CAPEX SAAS PRICING</div>
+          <div class="stat-num" style="color:var(--sky);">₹3–5</div>
+          <div class="stat-label">
+            Per 50-kg packet / season (~3% of ₹130 rent), paid by the cold-storage operator who saves far more preventing unclaimed dumping.
+          </div>
+        </div>
+        <div class="card accent-amber">
+          <div class="mono" style="font-size:11px; color:var(--amber); margin-bottom:6px;">REVENUE EXPANSION</div>
+          <div class="stat-num" style="color:var(--amber);">1.5–2%</div>
+          <div class="stat-label">
+            Optional B2B matching fee connecting flagged <em>Table-B / Sugar-Risk</em> lots directly to dehydration, starch &amp; chips processors.
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Why Operators &amp; Farmers Actually Adopt It</h3>
+          <ul class="clean">
+            <li><strong>No farmer app install:</strong> Cold storage runs SheetSetu; farmers receive automated Hindi WhatsApp / IVR voice advisories.</li>
+            <li><strong>No ₹5L sensor overhaul required:</strong> Start Day 1 using phone crate scans + manual/cheap ESP32 chamber log uploads.</li>
+            <li><strong>Works on patchy rural 4G:</strong> &lt;10 KB/min chamber telemetry payload with edge buffering.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Regional Scaling Footprint (Uttar Pradesh)</h3>
+          <ul class="clean">
+            <li><strong>Phase 1 — Agra Cluster:</strong> 450+ storages around Khandoli, Fatehabad, Shamsabad &amp; Etmadpur.</li>
+            <li><strong>Phase 2 — Central Potato Belt:</strong> Expand across Farrukhabad, Kannauj, Kanpur &amp; Hathras.</li>
+            <li><strong>Phase 3 — Multi-Crop Cold Chain:</strong> Parameter-swap Q₁₀ specs for apples (Himachal), onions (Nashik) &amp; mangoes (Malihabad).</li>
+          </ul>
+        </div>
+      </div>
+      <div style="font-size:11px; color:#64748b; margin-top:12px;">
+        *Modeled pilot estimate (not claimed field trial): 5,000 MT × 3% loss reduction = 150 MT × ₹10,000/MT = ₹1.5 crore preserved per season.
+      </div>
+    </div>
+    <div class="foot">
+      <span>Aligned with UP’s AgriTech, cold-chain resilience &amp; FPO modernization goals</span>
+      <span class="mono">07 / 08</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 8: ROADMAP & DEMO CLOSE -->
+  <section class="slide" id="s8">
+    <div class="slide-top">
+      <div class="kicker">07 · Execution Roadmap &amp; Live Demo</div>
+      <div class="badge">Hack UP 2026 Timeline</div>
+    </div>
+    <div class="body">
+      <h2>Working MVP Today → Field-Calibrated Agra Pilot Next</h2>
+      <div class="grid-4" style="margin-bottom: 24px;">
+        <div class="card accent-emerald">
+          <div class="mono" style="font-size:11px; color:var(--emerald); margin-bottom:6px;">NOW · DEC 31 STAGE 1</div>
+          <h3>Working 3-Engine MVP</h3>
+          <ul class="clean" style="margin-top:8px;">
+            <li style="font-size:12.5px;">XGBoost RSL + CQR LightGBM + SciPy LP</li>
+            <li style="font-size:12.5px;">+New Lot, Emergency Move &amp; B2B POs</li>
+            <li style="font-size:12.5px;">Leaflet /map + RBAC /admin + Docker/Vercel</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="mono" style="font-size:11px; color:var(--sky); margin-bottom:6px;">JAN 1–8 · MENTORSHIP</div>
+          <h3>Live Feeds &amp; YOLOv8</h3>
+          <ul class="clean" style="margin-top:8px;">
+            <li style="font-size:12.5px;">Connect live <span class="mono">data.gov.in</span> Agmarknet API</li>
+            <li style="font-size:12.5px;">Fine-tune YOLOv8n on real Roboflow crates</li>
+            <li style="font-size:12.5px;">Postgres + TimescaleDB Docker deploy</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="mono" style="font-size:11px; color:var(--amber); margin-bottom:6px;">JAN 17 · GRAND FINALE</div>
+          <h3>Hosted Demo &amp; Voice</h3>
+          <ul class="clean" style="margin-top:8px;">
+            <li style="font-size:12.5px;">Public cloud deployment + offline backup</li>
+            <li style="font-size:12.5px;">Bhashini / Sarvam regional voice note</li>
+            <li style="font-size:12.5px;">Live stage potato webcam grading</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="mono" style="font-size:11px; color:#cbd5e1; margin-bottom:6px;">90-DAY POST-HACK</div>
+          <h3>Agra Sheetgrah Pilot</h3>
+          <ul class="clean" style="margin-top:8px;">
+            <li style="font-size:12.5px;">Onboard 2–3 Khandoli/Fatehabad storages</li>
+            <li style="font-size:12.5px;">Recalibrate XGBoost residuals on real logs</li>
+            <li style="font-size:12.5px;">Validate ₹/bag saved vs. prior season</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:28px; padding:24px 28px; border-color:rgba(16,185,129,0.45);">
+        <div>
+          <div class="mono" style="font-size:11px; color:var(--emerald); margin-bottom:6px;">3-MINUTE LIVE DEMO FLOW</div>
+          <p style="font-size:14.5px; color:#e2e8f0; line-height:1.5;">
+            <strong>1.</strong> Digital Twin live tick → <strong>2.</strong> Scan greened/rot crate &amp; attach to Lot # → <strong>3.</strong> Fan chart Break-Even vs P10–P90 → <strong>4.</strong> Trigger <strong>8h Outage (44°C)</strong> → <strong>5.</strong> Play <strong>Hindi Voice Advisory</strong>.
+          </p>
+        </div>
+        <div style="text-align:right; flex-shrink:0; white-space:nowrap;">
+          <div style="font-size:28px; font-weight:800; color:#f8fafc;">Sheet<span style="color:var(--emerald);">Setu</span></div>
+          <div class="mono" style="font-size:11px; color:#94a3b8;">Arena 03 · Hack UP 2026</div>
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <span>Open-source stack cited in README.md · Thank you, Jury!</span>
+      <span class="mono">08 / 08</span>
+    </div>
+  </section>
+
+  <div class="toolbar">
+    <button onclick="go(-1)">← Prev</button>
+    <span class="mono" id="counter">1 / 8</span>
+    <button onclick="go(1)">Next →</button>
+    <button class="primary" onclick="window.print()">Export PDF (Ctrl+P)</button>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    let idx = 0;
+    const counter = document.getElementById('counter');
+
+    function updateCounter() {
+      counter.textContent = `${idx + 1} / ${slides.length}`;
+    }
+    function go(delta) {
+      idx = Math.max(0, Math.min(slides.length - 1, idx + delta));
+      slides[idx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+      updateCounter();
+    }
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); go(1); }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+    });
+    const obs = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (en.isIntersecting) {
+          idx = slides.indexOf(en.target);
+          updateCounter();
+        }
+      });
+    }, { threshold: 0.55 });
+    slides.forEach((s) => obs.observe(s));
+  </script>
+</body>
+</html>
