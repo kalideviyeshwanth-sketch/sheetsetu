@@ -189,8 +189,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Live WebSocket telemetry stream
   useEffect(() => {
+    const envWsBase = (import.meta.env.VITE_WS_BASE as string | undefined)?.replace(/\/+$/, '')
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const wsUrl = `${proto}//${window.location.host}/ws/telemetry`
+    const wsUrl = envWsBase ? `${envWsBase}/ws/telemetry` : `${proto}//${window.location.host}/ws/telemetry`
     let ws: WebSocket | null = null
     let timer: number | undefined
 
