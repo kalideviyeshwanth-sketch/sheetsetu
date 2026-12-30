@@ -1,0 +1,389 @@
+import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react'
+import { api, getStoredToken, setStoredToken } from '../api'
+import { DashboardPayload, DispatchLog, NotificationItem, TelemetryTick, User, UserPreferences } from '../types'
+
+export interface ToastItem {
+  id: number
+  kind: 'success' | 'info' | 'warning' | 'error'
+  text: string
+}
+
+interface AppCtx {
+  data: DashboardPayload | null
+  error: string | null
+  loading: boolean
+  busySim: boolean
+  wsConnected: boolean
+  liveTick: TelemetryTick | null
+  user: User | null
+  preferences: UserPreferences
+  authReady: boolean
+  bookmarks: string[]
+  recentViews: { lot_id: string; viewed_at: string }[]
+  notifications: NotificationItem[]
+  unreadCount: number
+  dispatchLogs: DispatchLog[]
+  commandOpen: boolean
+  setCommandOpen: (v: boolean) => void
+  theme: 'dark' | 'light'
+  toggleTheme: () => void
+  refreshDashboard: () => Promise<void>
+  setDashboardData: (d: DashboardPayload) => void
+  runOutage: (hours?: number, ambient?: number) => Promise<void>
+  runCrash: (pct?: number) => Promise<void>
+  resetSim: () => Promise<void>
+  toggleBookmark: (lotId: string) => Promise<void>
+  refreshNotifications: () => Promise<void>
+  markNotifsRead: () => Promise<void>
+  refreshDispatchLogs: () => Promise<void>
+  approveDispatch: (lotId: string) => Promise<void>
+  loginWithToken: (token: string, u: User, prefs: UserPreferences) => Promise<void>
+  signInDemo: () => Promise<void>
+  logout: () => Promise<void>
+  setUser: (u: User) => void
+  savePreferences: (p: Omit<UserPreferences, 'updated_at'>) => Promise<void>
+  toast: (kind: ToastItem['kind'], text: string) => void
+  toasts: ToastItem[]
+  dismissToast: (id: number) => void
+}
+
+const DEFAULT_PREFS: UserPreferences = {
+  theme: 'dark',
+  default_mandi: 'Kanpur',
+  risk_aversion: 0.35,
+  alert_ari_threshold: 70,
+  whatsapp_auto_draft: true,
+  email_digest: true,
+}
+
+const AppContext = createContext<AppCtx | null>(null)
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [data, setData] = useState<DashboardPayload | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [busySim, setBusySim] = useState(false)
+  const [wsConnected, setWsConnected] = useState(false)
+  const [liveTick, setLiveTick] = useState<TelemetryTick | null>(null)
+  const [user, setUser] = useState<User | null>(null)
+  const [preferences, setPreferences] = useState<UserPreferences>(DEFAULT_PREFS)
+  const [authReady, setAuthReady] = useState(false)
+  const [bookmarks, setBookmarks] = useState<string[]>([])
+  const [recentViews, setRecentViews] = useState<{ lot_id: string; viewed_at: string }[]>([])
+  const [notifications, setNotifications] = useState<NotificationItem[]>([])
+  const [unreadCount, setUnreadCount] = useState(0)
+  const [dispatchLogs, setDispatchLogs] = useState<DispatchLog[]>([])
+  const [commandOpen, setCommandOpen] = useState(false)
+  const [toasts, setToasts] = useState<ToastItem[]>([])
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      return localStorage.getItem('sheetsetu_theme') === 'light' ? 'light' : 'dark'
+    } catch {
+      return 'dark'
+    }
+  })
+
+  const toast = useCallback((kind: ToastItem['kind'], text: string) => {
+    const id = Date.now() + Math.floor(Math.random() * 1000)
+    setToasts((prev) => [...prev.slice(-3), { id, kind, text }])
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id))
+    }, 3800)
+  }, [])
+
+  const dismissToast = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id))
+  }, [])
+
+  // Sync theme class on <html>
+  useEffect(() => {
+    const root = document.documentElement
+    if (theme === 'light') {
+      root.classList.add('light-mode')
+      root.classList.remove('dark')
+    } else {
+      root.classList.remove('light-mode')
+      root.classList.add('dark')
+    }
+    try {
+      localStorage.setItem('sheetsetu_theme', theme)
+    } catch {
+      // ignore
+    }
+  }, [theme])
+
+  // Global Cmd/Ctrl + K command search shortcut
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCommandOpen((o) => !o)
+      } else if (e.key === 'Escape') {
+        setCommandOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const refreshNotifications = useCallback(async () => {
+    try {
+      const res = await api.notifications()
+      setNotifications(res.notifications)
+      setUnreadCount(res.unread_count)
+    } catch {
+      // non-fatal
+    }
+  }, [])
+
+  const refreshBookmarks = useCallback(async () => {
+    try {
+      const res = await api.bookmarks()
+      setBookmarks(res.bookmarks)
+      setRecentViews(res.recent)
+    } catch {
+      // non-fatal
+    }
+  }, [])
+
+  const refreshDispatchLogs = useCallback(async () => {
+    try {
+      const res = await api.dispatchLogs()
+      setDispatchLogs(res.logs)
+    } catch {
+      // non-fatal
+    }
+  }, [])
+
+  const refreshDashboard = useCallback(async () => {
+    try {
+      const res = await api.dashboard()
+      setData(res)
+      setError(null)
+    } catch (err: any) {
+      setError(err?.message ?? 'Backend unreachable')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  // Initial bootstrap: auth check + dashboard + secondary data
+  useEffect(() => {
+    const boot = async () => {
+      const tok = getStoredToken()
+      if (tok) {
+        try {
+          const res = await api.me()
+          setUser(res.user)
+          setPreferences(res.preferences)
+          setTheme(res.preferences.theme)
+        } catch {
+          setStoredToken(null)
+        }
+      }
+      setAuthReady(true)
+      await Promise.all([refreshDashboard(), refreshBookmarks(), refreshNotifications(), refreshDispatchLogs()])
+    }
+    boot()
+  }, [refreshDashboard, refreshBookmarks, refreshNotifications, refreshDispatchLogs])
+
+  // Live WebSocket telemetry stream
+  useEffect(() => {
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const wsUrl = `${proto}//${window.location.host}/ws/telemetry`
+    let ws: WebSocket | null = null
+    let timer: number | undefined
+
+    const connect = () => {
+      ws = new WebSocket(wsUrl)
+      ws.onopen = () => setWsConnected(true)
+      ws.onmessage = (ev) => {
+        try {
+          setLiveTick(JSON.parse(ev.data) as TelemetryTick)
+        } catch {
+          // ignore
+        }
+      }
+      ws.onclose = () => {
+        setWsConnected(false)
+        timer = window.setTimeout(connect, 3500)
+      }
+    }
+    connect()
+    return () => {
+      if (timer) window.clearTimeout(timer)
+      ws?.close()
+    }
+  }, [])
+
+  const runOutage = useCallback(
+    async (hours = 8, ambient = 44) => {
+      setBusySim(true)
+      try {
+        const next = await api.simulateOutage(hours, ambient)
+        setData(next)
+        await refreshNotifications()
+        toast('warning', `Simulated ${hours}h outage @ ${ambient}°C — avg RSL now ${next.kpis.avg_rsl_days}d`)
+      } finally {
+        setBusySim(false)
+      }
+    },
+    [refreshNotifications, toast],
+  )
+
+  const runCrash = useCallback(
+    async (pct = 30) => {
+      setBusySim(true)
+      try {
+        const next = await api.simulateCrash(pct)
+        setData(next)
+        await refreshNotifications()
+        toast('error', `Simulated -${pct}% mandi crash — ${next.kpis.critical_lots} critical lots flagged`)
+      } finally {
+        setBusySim(false)
+      }
+    },
+    [refreshNotifications, toast],
+  )
+
+  const resetSim = useCallback(async () => {
+    setBusySim(true)
+    try {
+      const next = await api.resetSim()
+      setData(next)
+      await refreshNotifications()
+      toast('success', 'Baseline Agra sheetgrah simulation restored.')
+    } finally {
+      setBusySim(false)
+    }
+  }, [refreshNotifications, toast])
+
+  const toggleBookmark = useCallback(
+    async (lotId: string) => {
+      const res = await api.toggleBookmark(lotId)
+      setBookmarks(res.bookmarks)
+      toast('info', res.saved ? `Saved ${lotId} to your watchlist.` : `Removed ${lotId} from saved lots.`)
+    },
+    [toast],
+  )
+
+  const markNotifsRead = useCallback(async () => {
+    await api.markAllRead()
+    await refreshNotifications()
+    toast('info', 'All notifications marked read.')
+  }, [refreshNotifications, toast])
+
+  const approveDispatch = useCallback(
+    async (lotId: string) => {
+      const lot = data?.lots.find((l) => l.lot_id === lotId)
+      if (!lot) return
+      const res = await api.approveDispatch({
+        lot_id: lot.lot_id,
+        action: lot.best_action,
+        channel: lot.best_channel,
+        qty_qtl: lot.qty_qtl,
+        expected_net_qtl: lot.expected_net_qtl,
+        saved_inr: lot.gain_vs_fifo_inr,
+      })
+      setDispatchLogs(res.logs)
+      await refreshNotifications()
+      toast('success', `Dispatch approved: ${lot.lot_id} → ${lot.best_channel}`)
+    },
+    [data, refreshNotifications, toast],
+  )
+
+  const loginWithToken = useCallback(
+    async (token: string, u: User, prefs: UserPreferences) => {
+      setStoredToken(token)
+      setUser(u)
+      setPreferences(prefs)
+      setTheme(prefs.theme)
+      await Promise.all([refreshDashboard(), refreshBookmarks(), refreshNotifications(), refreshDispatchLogs()])
+    },
+    [refreshDashboard, refreshBookmarks, refreshNotifications, refreshDispatchLogs],
+  )
+
+  const signInDemo = useCallback(async () => {
+    const res = await api.demoLogin()
+    await loginWithToken(res.token, res.user, res.preferences)
+    toast('success', `Signed in as ${res.user.full_name} (Demo Operator).`)
+  }, [loginWithToken, toast])
+
+  const logout = useCallback(async () => {
+    try {
+      await api.logout()
+    } catch {
+      // ignore
+    }
+    setStoredToken(null)
+    setUser(null)
+    setPreferences(DEFAULT_PREFS)
+    toast('info', 'Signed out cleanly.')
+  }, [toast])
+
+  const savePreferences = useCallback(
+    async (prefs: Omit<UserPreferences, 'updated_at'>) => {
+      const res = await api.savePreferences(prefs)
+      setPreferences(res.preferences)
+      setTheme(res.preferences.theme)
+      setData(res.dashboard)
+      toast('success', 'Preferences saved & LP risk aversion λ updated live!')
+    },
+    [toast],
+  )
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
+  }, [])
+
+  return (
+    <AppContext.Provider
+      value={{
+        data,
+        error,
+        loading,
+        busySim,
+        wsConnected,
+        liveTick,
+        user,
+        preferences,
+        authReady,
+        bookmarks,
+        recentViews,
+        notifications,
+        unreadCount,
+        dispatchLogs,
+        commandOpen,
+        setCommandOpen,
+        theme,
+        toggleTheme,
+        refreshDashboard,
+        setDashboardData: setData,
+        runOutage,
+        runCrash,
+        resetSim,
+        toggleBookmark,
+        refreshNotifications,
+        markNotifsRead,
+        refreshDispatchLogs,
+        approveDispatch,
+        loginWithToken,
+        signInDemo,
+        logout,
+        setUser,
+        savePreferences,
+        toast,
+        toasts,
+        dismissToast,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  )
+}
+
+export function useApp(): AppCtx {
+  const ctx = useContext(AppContext)
+  if (!ctx) throw new Error('useApp must be used inside AppProvider')
+  return ctx
+}

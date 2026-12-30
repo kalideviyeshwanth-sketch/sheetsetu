@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard/settings
+Disallow: /dashboard/profile
+Sitemap: https://sheetsetu.in/sitemap.xml
