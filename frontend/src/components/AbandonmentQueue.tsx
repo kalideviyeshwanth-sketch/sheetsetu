@@ -98,8 +98,8 @@ export function AbandonmentQueue({ fefoQueue, onSelectLot }: Props) {
               <tbody className="divide-y divide-white/5">
                 {rows.map((l) => (
                   <tr key={l.lot_id} className="hover:bg-white/[0.035] transition-colors">
-                    <td className="px-4 py-3 font-mono">
-                      <button onClick={() => onSelectLot(l)} className="text-[#38f9d7] hover:underline font-bold">
+                    <td className="px-4 py-3 font-mono whitespace-nowrap">
+                      <button onClick={() => onSelectLot(l)} className="text-[#38f9d7] hover:underline font-bold whitespace-nowrap">
                         {l.lot_id}
                       </button>
                       <div className="text-[10px] text-slate-500">{l.chamber_id}</div>

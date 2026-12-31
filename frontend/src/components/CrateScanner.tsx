@@ -288,7 +288,19 @@ export function CrateScanner({ lots, preselectedLotId, onApplied }: Props) {
               <div className="h-36">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={result.size_distribution} margin={{ top: 4, right: 8, bottom: 0, left: -24 }}>
-                    <XAxis dataKey="bucket" tick={{ fill: '#94a3b8', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
+                    <XAxis
+                      dataKey="bucket"
+                      interval={0}
+                      tickFormatter={(v) =>
+                        String(v)
+                          .replace('Small (<40mm)', '<40mm')
+                          .replace('Medium (40-58mm)', '40–58mm')
+                          .replace('Large (>58mm)', '>58mm')
+                      }
+                      tick={{ fill: '#94a3b8', fontSize: 10, fontFamily: 'JetBrains Mono' }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
                     <YAxis tick={{ fill: '#94a3b8', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
                     <Tooltip
                       cursor={{ fill: 'rgba(255,255,255,0.04)' }}
