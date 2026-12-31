@@ -156,15 +156,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const refreshDashboard = useCallback(async () => {
-    try {
-      const res = await api.dashboard()
-      setData(res)
-      setError(null)
-    } catch (err: any) {
-      setError(err?.message ?? 'Backend unreachable')
-    } finally {
-      setLoading(false)
+    setLoading(true)
+    const delays = [0, 1500, 3000, 5000]
+    let lastErr: unknown = null
+    for (let i = 0; i < delays.length; i++) {
+      if (delays[i] > 0) {
+        await new Promise((r) => window.setTimeout(r, delays[i]))
+      }
+      try {
+        const res = await api.dashboard()
+        setData(res)
+        setError(null)
+        setLoading(false)
+        return
+      } catch (err: any) {
+        lastErr = err
+      }
     }
+    setError((lastErr as any)?.message ?? 'Unable to reach live backend. Tap Retry to reconnect.')
+    setLoading(false)
   }, [])
 
   // Initial bootstrap: auth check + dashboard + secondary data
@@ -187,17 +197,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
     boot()
   }, [refreshDashboard, refreshBookmarks, refreshNotifications, refreshDispatchLogs])
 
-  // Live WebSocket telemetry stream
+  // Live WebSocket telemetry stream (guarded for strict mobile/in-app browsers)
   useEffect(() => {
+    if (typeof WebSocket === 'undefined') return
     const envWsBase = (import.meta.env.VITE_WS_BASE as string | undefined)?.replace(/\/+$/, '')
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const wsUrl = envWsBase ? `${envWsBase}/ws/telemetry` : `${proto}//${window.location.host}/ws/telemetry`
     let ws: WebSocket | null = null
     let timer: number | undefined
+    let disposed = false
+    let attempts = 0
+
+    const scheduleReconnect = () => {
+      if (disposed || attempts >= 8) return
+      const waitMs = Math.min(15000, 3500 * Math.pow(1.4, attempts))
+      attempts += 1
+      timer = window.setTimeout(connect, waitMs)
+    }
 
     const connect = () => {
-      ws = new WebSocket(wsUrl)
-      ws.onopen = () => setWsConnected(true)
+      if (disposed) return
+      try {
+        ws = new WebSocket(wsUrl)
+      } catch {
+        setWsConnected(false)
+        scheduleReconnect()
+        return
+      }
+      ws.onopen = () => {
+        attempts = 0
+        setWsConnected(true)
+      }
       ws.onmessage = (ev) => {
         try {
           setLiveTick(JSON.parse(ev.data) as TelemetryTick)
@@ -205,15 +235,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
           // ignore
         }
       }
+      ws.onerror = () => {
+        setWsConnected(false)
+      }
       ws.onclose = () => {
         setWsConnected(false)
-        timer = window.setTimeout(connect, 3500)
+        scheduleReconnect()
       }
     }
     connect()
     return () => {
+      disposed = true
       if (timer) window.clearTimeout(timer)
-      ws?.close()
+      try {
+        ws?.close()
+      } catch {
+        // ignore
+      }
     }
   }, [])
 

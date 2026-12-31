@@ -9,6 +9,7 @@ export function CursorFX() {
   const dotRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
     const mq = window.matchMedia('(pointer: fine)')
     if (!mq.matches) return
 
@@ -259,28 +260,51 @@ export function HeroCryoCore({
     return () => window.removeEventListener('mousemove', onMove)
   }, [])
 
-  const slices = chambers.slice(0, 4)
+  const slices = chambers.length > 0 ? chambers.slice(0, 4) : null
 
   return (
-    <div className="cryo-stage relative w-full h-[360px] sm:h-[430px] flex items-center justify-center select-none">
+    <div className="cryo-stage relative w-full h-[320px] sm:h-[430px] flex items-center justify-center select-none overflow-hidden">
       {/* Orbiting dashed telemetry rings */}
-      <div className="cryo-ring w-[340px] h-[340px] sm:w-[410px] sm:h-[410px]" style={{ borderColor: stressed ? 'rgba(255,59,48,0.34)' : 'rgba(56,249,215,0.28)' }} />
-      <div className="cryo-ring w-[270px] h-[270px] sm:w-[320px] sm:h-[320px]" style={{ animationDirection: 'reverse', animationDuration: '19s', borderColor: stressed ? 'rgba(255,159,28,0.38)' : 'rgba(180,255,57,0.28)' }} />
+      <div className="cryo-ring w-[290px] h-[290px] sm:w-[410px] sm:h-[410px]" style={{ borderColor: stressed ? 'rgba(255,59,48,0.34)' : 'rgba(56,249,215,0.28)' }} />
+      <div className="cryo-ring w-[230px] h-[230px] sm:w-[320px] sm:h-[320px]" style={{ animationDirection: 'reverse', animationDuration: '19s', borderColor: stressed ? 'rgba(255,159,28,0.38)' : 'rgba(180,255,57,0.28)' }} />
 
       {/* Core ambient underglow */}
       <div
-        className="absolute w-64 h-64 rounded-full blur-[90px] transition-colors duration-700"
+        className="absolute w-56 h-56 sm:w-64 sm:h-64 rounded-full blur-[60px] sm:blur-[90px] transition-colors duration-700"
         style={{ background: stressed ? 'rgba(255,59,48,0.42)' : 'rgba(56,249,215,0.32)' }}
       />
 
       {/* 3D Floating Chamber Stack */}
       <div
-        className="cryo-stack relative w-[250px] h-[250px] sm:w-[300px] sm:h-[300px]"
+        className="cryo-stack relative w-[220px] h-[220px] sm:w-[300px] sm:h-[300px]"
         style={{ transform: `rotateX(${rot.x}deg) rotateZ(${rot.z}deg)` }}
       >
-        {slices.map((ch, idx) => {
+        {(slices ?? [0, 1, 2, 3]).map((item, idx) => {
+          const z = (idx - 1.5) * 42
+          if (typeof item === 'number') {
+            return (
+              <div
+                key={item}
+                className="absolute inset-0 rounded-lg border border-[#38f9d7]/30 backdrop-blur-md p-3 flex flex-col justify-between"
+                style={{
+                  transform: `translateZ(${z}px)`,
+                  background: 'linear-gradient(135deg, rgba(56,249,215,0.08), rgba(5,8,12,0.82))',
+                }}
+              >
+                <div className="flex items-center justify-between text-[10px] font-mono text-white/50">
+                  <span>CH-0{item + 1}</span>
+                  <span className="animate-pulse">SYNCING</span>
+                </div>
+                <div className="grid grid-cols-5 gap-1.5 flex-1 py-2">
+                  {Array.from({ length: 10 }).map((_, j) => (
+                    <div key={j} className="rounded-[3px] bg-white/10 animate-pulse" />
+                  ))}
+                </div>
+              </div>
+            )
+          }
+          const ch = item
           const chLots = lots.filter((l) => l.chamber_id === ch.chamber_id)
-          const z = (idx - 1.5) * 46
           const borderColor =
             ch.status === 'CRITICAL'
               ? 'rgba(255,59,48,0.75)'

@@ -39,29 +39,36 @@ function formatINR(n: number): string {
 }
 
 export function HomePage() {
-  const { data } = useApp()
+  const { data, error, loading, refreshDashboard } = useApp()
   const navigate = useNavigate()
   const [storyIdx, setStoryIdx] = useState(0)
 
-  if (!data) {
-    return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center gap-3">
-        <div className="font-display font-extrabold text-3xl text-cryo-gradient">SHEETSETU</div>
-        <div className="font-mono text-xs uppercase tracking-[0.22em] text-slate-400">Initializing Agra Platform...</div>
-      </div>
-    )
-  }
-
-  const stressed = data.scenario.outage_hours > 0 || data.scenario.mandi_crash_pct > 0
+  const stressed = (data?.scenario.outage_hours ?? 0) > 0 || (data?.scenario.mandi_crash_pct ?? 0) > 0
 
   return (
-    <div>
+    <div className="overflow-x-clip">
       <PageMeta
         title="Sub-Zero Cold Storage Intelligence"
         description="Complete cold-chain intelligence platform uniting biological shelf-life prediction, interactive UP mandi mapping, and RBAC operations."
       />
 
-      {/* 1. CINEMATIC HERO — Every CTA goes to a UNIQUE route! */}
+      {error && !data && (
+        <div className="max-w-[1440px] mx-auto px-5 lg:px-10 pt-4">
+          <div className="rounded-xl border border-[#ff9f1c]/45 bg-[#ff9f1c]/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <span className="font-mono text-xs text-[#ffd08a]">
+              Live backend is waking up or unreachable ({error}).
+            </span>
+            <button
+              onClick={() => void refreshDashboard()}
+              className="px-3.5 py-1.5 rounded-full bg-[#b4ff39] text-[#040608] font-grotesk font-bold text-xs"
+            >
+              Retry Connection
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 1. CINEMATIC HERO — Renders immediately; every CTA goes to a UNIQUE route! */}
       <section className="relative min-h-[calc(100vh-4.5rem)] flex flex-col justify-between pt-4 lg:pt-6">
         <div className="max-w-[1440px] w-full mx-auto px-5 lg:px-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-4 items-center pb-6">
           <div className="lg:col-span-7 space-y-5 relative z-10 min-w-0">
@@ -75,9 +82,9 @@ export function HomePage() {
               </span>
             </div>
 
-            <h1 className="font-display font-extrabold uppercase tracking-[-0.03em] leading-[0.94] text-[clamp(1.95rem,3.95vw,4.3rem)]">
+            <h1 className="font-display font-extrabold uppercase tracking-[-0.03em] leading-[0.95] text-[clamp(1.42rem,4.0vw,4.3rem)]">
               <span className="reveal-line whitespace-nowrap"><span style={{ animationDelay: '120ms' }}>Sub-Zero</span></span>
-              <span className="reveal-line whitespace-nowrap pl-[3%] sm:pl-[5%]">
+              <span className="reveal-line whitespace-nowrap sm:pl-[5%]">
                 <span className={stressed ? 'text-thermal-gradient' : 'text-cryo-gradient'} style={{ animationDelay: '240ms' }}>
                   Intelligence
                 </span>
@@ -122,20 +129,28 @@ export function HomePage() {
 
             <div className="grid grid-cols-3 gap-4 pt-5 border-t border-white/10 max-w-lg">
               <div>
-                <div className="font-grotesk font-bold text-2xl sm:text-3xl text-[#b4ff39] tabular-nums leading-none">
-                  {formatINR(data.kpis.total_saved_vs_fifo_inr)}
+                <div className="font-grotesk font-bold text-xl sm:text-3xl text-[#b4ff39] tabular-nums leading-none">
+                  {data ? formatINR(data.kpis.total_saved_vs_fifo_inr) : loading ? '—' : 'N/A'}
                 </div>
                 <div className="font-mono text-[10px] uppercase tracking-widest text-slate-400 mt-1.5">FEFO Gain</div>
               </div>
               <div className="border-l border-white/10 pl-4">
-                <div className="font-grotesk font-bold text-2xl sm:text-3xl text-white tabular-nums leading-none">
-                  {data.kpis.total_mt}<span className="text-sm font-mono font-normal text-slate-400 ml-1">MT</span>
+                <div className="font-grotesk font-bold text-xl sm:text-3xl text-white tabular-nums leading-none">
+                  {data ? (
+                    <>
+                      {data.kpis.total_mt}<span className="text-sm font-mono font-normal text-slate-400 ml-1">MT</span>
+                    </>
+                  ) : loading ? '—' : 'N/A'}
                 </div>
                 <div className="font-mono text-[10px] uppercase tracking-widest text-slate-400 mt-1.5">Tracked Stock</div>
               </div>
               <div className="border-l border-white/10 pl-4">
-                <div className="font-grotesk font-bold text-2xl sm:text-3xl text-[#ff9f1c] tabular-nums leading-none">
-                  {data.kpis.critical_lots}<span className="text-sm font-mono font-normal text-slate-400 ml-1">/ {data.kpis.total_lots}</span>
+                <div className="font-grotesk font-bold text-xl sm:text-3xl text-[#ff9f1c] tabular-nums leading-none">
+                  {data ? (
+                    <>
+                      {data.kpis.critical_lots}<span className="text-sm font-mono font-normal text-slate-400 ml-1">/ {data.kpis.total_lots}</span>
+                    </>
+                  ) : loading ? '—' : 'N/A'}
                 </div>
                 <div className="font-mono text-[10px] uppercase tracking-widest text-slate-400 mt-1.5">ARI Alerts</div>
               </div>
@@ -143,11 +158,20 @@ export function HomePage() {
           </div>
 
           <div className="lg:col-span-5 relative flex items-center justify-center">
-            <HeroCryoCore chambers={data.chambers} lots={data.lots} stressed={stressed} avgRsl={data.kpis.avg_rsl_days} />
+            <HeroCryoCore
+              chambers={data?.chambers ?? []}
+              lots={data?.lots ?? []}
+              stressed={stressed}
+              avgRsl={data?.kpis.avg_rsl_days ?? 0}
+            />
           </div>
         </div>
 
-        <TelemetryTicker mandis={data.mandis} stressed={stressed} scenarioLabel={data.scenario.active_scenario} />
+        <TelemetryTicker
+          mandis={data?.mandis ?? []}
+          stressed={stressed}
+          scenarioLabel={data?.scenario.active_scenario ?? (error ? 'API Offline · Tap Retry' : 'Syncing Live Telemetry')}
+        />
       </section>
 
       {/* 2. INTERACTIVE "HOW IT WORKS" STORYTELLING BAND */}

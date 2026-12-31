@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'rea
 import { AppProvider } from './context/AppContext'
 import { CommandPalette } from './components/CommandPalette'
 import { ToastStack } from './components/ToastStack'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { MarketingLayout } from './layouts/MarketingLayout'
 import { DashboardLayout } from './layouts/DashboardLayout'
 import { AdminLayout } from './layouts/AdminLayout'
@@ -41,7 +42,11 @@ import {
 function ScrollToTop() {
   const { pathname } = useLocation()
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+    try {
+      window.scrollTo({ top: 0, behavior: 'auto' })
+    } catch {
+      window.scrollTo(0, 0)
+    }
   }, [pathname])
   return null
 }
@@ -60,7 +65,8 @@ function AdminOutlet() {
 
 export default function App() {
   return (
-    <AppProvider>
+    <ErrorBoundary>
+      <AppProvider>
       <BrowserRouter>
         <ScrollToTop />
         <Routes>
@@ -113,6 +119,7 @@ export default function App() {
         <CommandPalette />
         <ToastStack />
       </BrowserRouter>
-    </AppProvider>
+      </AppProvider>
+    </ErrorBoundary>
   )
 }

@@ -19,6 +19,7 @@
   html {
     background-color: var(--bg-obsidian);
     scroll-behavior: smooth;
+    overflow-x: hidden;
   }
 
   body {
@@ -372,6 +373,22 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #b4ff39;
+}
+
+@media (max-width: 768px), (hover: none) {
+  .film-grain,
+  .cursor-ambient {
+    display: none !important;
+  }
+  .aurora-orb {
+    filter: blur(55px);
+    animation: none !important;
+    opacity: 0.28;
+  }
+  .glass-panel {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

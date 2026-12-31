@@ -47,7 +47,15 @@ async function req<T>(url: string, init: RequestInit = {}): Promise<T> {
   if (token && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${token}`)
   }
-  const res = await fetch(url, { ...init, headers })
+  const hasAbort = typeof AbortController !== 'undefined' && !init.signal
+  const ctrl = hasAbort ? new AbortController() : null
+  const timer = ctrl ? window.setTimeout(() => ctrl.abort(), 45000) : undefined
+  let res: Response
+  try {
+    res = await fetch(url, { ...init, headers, signal: init.signal ?? ctrl?.signal })
+  } finally {
+    if (timer !== undefined) window.clearTimeout(timer)
+  }
   if (!res.ok) {
     let msg = `HTTP ${res.status}`
     try {

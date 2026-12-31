@@ -17,7 +17,7 @@ export function MarketingLayout({ children }: { children: ReactNode }) {
     }`
 
   return (
-    <div className="relative min-h-screen flex flex-col">
+    <div className="relative min-h-screen flex flex-col overflow-x-clip">
       <div className={`aurora-canvas ${isStressed ? 'stressed' : ''}`} aria-hidden="true">
         <div className="aurora-orb aurora-orb-1" />
         <div className="aurora-orb aurora-orb-2" />
