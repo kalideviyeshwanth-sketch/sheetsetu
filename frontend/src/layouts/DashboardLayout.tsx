@@ -34,6 +34,7 @@ const LABELS: Record<string, string> = {
   twin: 'Digital Twin',
   scanner: 'Vision CV Lab',
   optimizer: 'LP Optimizer',
+  alerts: 'FEFO Alerts',
   activity: 'My Activity',
   saved: 'Saved Items',
   notifications: 'Notifications',
@@ -192,7 +193,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   )
 
   return (
-    <div className="relative min-h-screen flex">
+    <div className="relative min-h-screen flex overflow-x-clip">
       <div className={`aurora-canvas ${isStressed ? 'stressed' : ''}`} aria-hidden="true">
         <div className="aurora-orb aurora-orb-1" />
         <div className="aurora-orb aurora-orb-2" />
@@ -208,11 +209,11 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
 
       {sidebarOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex bg-black/70 backdrop-blur-sm" onClick={() => setSidebarOpen(false)}>
-          <aside className="w-64 h-full bg-[#05080c] border-r border-white/15" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-end p-2">
+          <aside className="w-64 h-full flex flex-col bg-[#05080c] border-r border-white/15" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-end p-2 shrink-0">
               <button onClick={() => setSidebarOpen(false)} className="p-2 text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>
             </div>
-            {sidebarContent}
+            <div className="flex-1 min-h-0">{sidebarContent}</div>
           </aside>
         </div>
       )}
@@ -265,7 +266,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
                 )}
               </button>
               {bellOpen && (
-                <div className="absolute right-0 mt-2 w-80 glass-panel rounded-xl border-white/15 p-3 space-y-2 z-50 tab-stage">
+                <div className="absolute right-0 mt-2 w-[min(20rem,calc(100vw-2rem))] glass-panel rounded-xl border-white/15 p-3 space-y-2 z-50 tab-stage">
                   <div className="flex items-center justify-between border-b border-white/10 pb-2">
                     <span className="font-mono text-[10px] uppercase text-slate-300">Alerts ({unreadCount})</span>
                     <div className="flex gap-3">

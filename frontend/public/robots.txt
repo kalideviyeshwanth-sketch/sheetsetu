@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
-Disallow: /dashboard/settings
-Disallow: /dashboard/profile
-Sitemap: https://sheetsetu.in/sitemap.xml
+Disallow: /admin
+Disallow: /profile
+Disallow: /settings
+Sitemap: https://sheetsetu.vercel.app/sitemap.xml

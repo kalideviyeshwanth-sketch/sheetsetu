@@ -42,9 +42,18 @@ export function MandiOptimizer({ lots, mandis, forecasts, preselectedLotId, cras
   }, [preselectedLotId])
 
   useEffect(() => {
-    api.forecast(market).then((res) => {
-      setHistory(res.history_90d?.slice(-45) ?? [])
-    })
+    let active = true
+    api
+      .forecast(market)
+      .then((res) => {
+        if (active) setHistory(res.history_90d?.slice(-45) ?? [])
+      })
+      .catch(() => {
+        if (active) setHistory([])
+      })
+    return () => {
+      active = false
+    }
   }, [market, crashPct])
 
   const lot = useMemo(() => lots.find((l) => l.lot_id === selectedLotId) ?? lots[0], [lots, selectedLotId])
@@ -207,7 +216,7 @@ export function MandiOptimizer({ lots, mandis, forecasts, preselectedLotId, cras
               </filter>
             </defs>
             {mandis
-              .filter((m) => m.market !== 'Agra')
+              .filter((m) => m.market !== 'Agra' && MAP_NODES[m.market])
               .map((m) => {
                 const from = MAP_NODES.Agra
                 const to = MAP_NODES[m.market]
@@ -227,8 +236,10 @@ export function MandiOptimizer({ lots, mandis, forecasts, preselectedLotId, cras
                   />
                 )
               })}
-            {mandis.map((m) => {
-              const pos = MAP_NODES[m.market]
+            {mandis
+              .filter((m) => MAP_NODES[m.market])
+              .map((m) => {
+                const pos = MAP_NODES[m.market]
               const isOrigin = m.market === 'Agra'
               const isBest = lot.best_channel === m.market
               return (

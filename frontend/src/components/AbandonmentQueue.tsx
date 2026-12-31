@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { MessageSquare, Volume2 } from 'lucide-react'
 import { api } from '../api'
+import { useApp } from '../context/AppContext'
 import { FarmerAdvisory, Lot } from '../types'
 import { MagneticButton, Reveal } from './InteractivePrimitives'
 
@@ -10,10 +11,19 @@ interface Props {
 }
 
 export function AbandonmentQueue({ fefoQueue, onSelectLot }: Props) {
+  const { toast } = useApp()
   const [filter, setFilter] = useState<'ALL' | 'CRITICAL' | 'WATCH'>('ALL')
   const [advisory, setAdvisory] = useState<FarmerAdvisory | null>(null)
   const [loadingId, setLoadingId] = useState<string | null>(null)
   const [speaking, setSpeaking] = useState(false)
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel()
+      }
+    }
+  }, [])
 
   const rows = fefoQueue.filter((l) => (filter === 'ALL' ? l.ari_score >= 45 : l.status === filter))
 
@@ -22,6 +32,8 @@ export function AbandonmentQueue({ fefoQueue, onSelectLot }: Props) {
     setSpeaking(false)
     try {
       setAdvisory(await api.advisory(lotId))
+    } catch (e: any) {
+      toast('error', e?.message ?? 'Could not load Hindi advisory.')
     } finally {
       setLoadingId(null)
     }

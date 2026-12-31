@@ -6,7 +6,7 @@ import { PageMeta } from '../components/PageMeta'
 import { Reveal, TiltCard } from '../components/InteractivePrimitives'
 
 export function ExplorePage() {
-  const { data, bookmarks, toggleBookmark } = useApp()
+  const { data, loading, error, refreshDashboard, bookmarks, toggleBookmark } = useApp()
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'CRITICAL' | 'WATCH' | 'HEALTHY'>('ALL')
   const [varietyFilter, setVarietyFilter] = useState<string>('ALL')
@@ -122,7 +122,18 @@ export function ExplorePage() {
       </div>
 
       {/* Results Grid */}
-      {filtered.length === 0 ? (
+      {!data && loading ? (
+        <div className="glass-panel rounded-xl p-14 text-center font-mono text-xs text-slate-400 border-white/10">
+          Loading 60 farmer lots...
+        </div>
+      ) : !data && error ? (
+        <div className="glass-panel rounded-xl p-14 text-center space-y-3 border-[#ff9f1c]/40">
+          <div className="font-mono text-xs text-[#ffd08a]">{error}</div>
+          <button onClick={() => void refreshDashboard()} className="px-4 py-2 rounded-full bg-[#b4ff39] text-[#040608] text-xs font-grotesk font-bold">
+            Retry Connection
+          </button>
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="glass-panel rounded-xl p-14 text-center space-y-3 border-white/10">
           <div className="font-display font-bold text-xl text-white">No lots match these filters</div>
           <button

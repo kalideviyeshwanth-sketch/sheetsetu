@@ -23,21 +23,28 @@ export function MapPage() {
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map')
   const [selected, setSelected] = useState<MapLocation | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const layerGroupRef = useRef<L.LayerGroup | null>(null)
 
-  useEffect(() => {
+  const loadLocations = () => {
     setLoading(true)
+    setError(null)
     api
       .mapLocations()
       .then((res) => {
         setLocations(res.locations)
         setOrigin(res.corridor_origin)
-        setSelected(res.locations[0] ?? null)
+        setSelected((prev) => prev ?? res.locations[0] ?? null)
       })
+      .catch((e: any) => setError(e?.message ?? 'Failed to load map locations.'))
       .finally(() => setLoading(false))
+  }
+
+  useEffect(() => {
+    loadLocations()
   }, [])
 
   const filtered = useMemo(() => {
@@ -68,8 +75,10 @@ export function MapPage() {
 
     layerGroupRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
+    const raf = requestAnimationFrame(() => map.invalidateSize())
 
     return () => {
+      cancelAnimationFrame(raf)
       map.remove()
       mapRef.current = null
       layerGroupRef.current = null
@@ -230,11 +239,19 @@ export function MapPage() {
       {/* Map + Detail Split */}
       {viewMode === 'map' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          <div className="lg:col-span-8 glass-panel rounded-xl overflow-hidden border-white/15 relative min-h-[540px]">
-            <div ref={mapContainerRef} className="w-full h-[540px] z-0" />
+          <div className="lg:col-span-8 glass-panel rounded-xl overflow-hidden border-white/15 relative min-h-[380px] sm:min-h-[540px]">
+            <div ref={mapContainerRef} className="w-full h-[380px] sm:h-[540px] z-0" />
             {loading && (
               <div className="absolute inset-0 bg-black/75 flex items-center justify-center font-mono text-xs text-[#38f9d7]">
                 Loading UP geospatial nodes...
+              </div>
+            )}
+            {error && !loading && (
+              <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center gap-3 p-6 text-center z-[500]">
+                <div className="font-mono text-xs text-[#ff8a82]">{error}</div>
+                <button onClick={loadLocations} className="px-4 py-1.5 rounded-full bg-[#b4ff39] text-[#040608] text-xs font-bold">
+                  Retry Map Load
+                </button>
               </div>
             )}
             {/* Legend */}

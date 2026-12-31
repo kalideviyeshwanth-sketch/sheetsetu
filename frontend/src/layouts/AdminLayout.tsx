@@ -180,11 +180,11 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 
       {sidebarOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex bg-black/75" onClick={() => setSidebarOpen(false)}>
-          <aside className="w-64 h-full bg-[#090e1a] border-r border-slate-800" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-end p-2">
+          <aside className="w-64 h-full flex flex-col bg-[#090e1a] border-r border-slate-800" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-end p-2 shrink-0">
               <button onClick={() => setSidebarOpen(false)} className="p-2 text-slate-400"><X className="w-4 h-4" /></button>
             </div>
-            {sidebar}
+            <div className="flex-1 min-h-0 overflow-y-auto">{sidebar}</div>
           </aside>
         </div>
       )}

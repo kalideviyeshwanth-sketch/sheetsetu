@@ -23,15 +23,41 @@ export function CrateScanner({ lots, preselectedLotId, onApplied }: Props) {
 
   useEffect(() => {
     if (preselectedLotId) setTargetLotId(preselectedLotId)
-  }, [preselectedLotId])
+    else if (lots.length > 0 && !lots.some((l) => l.lot_id === targetLotId)) {
+      setTargetLotId(lots[0].lot_id)
+    }
+  }, [preselectedLotId, lots, targetLotId])
+
+  const loadSamples = () => {
+    setError(null)
+    api
+      .samples()
+      .then((list) => {
+        setSamples(list)
+        if (list.length > 0) {
+          void runSample(list[1]?.id ?? list[0].id)
+        }
+      })
+      .catch((e: any) => setError(e?.message ?? 'Failed to load sample crates.'))
+  }
 
   useEffect(() => {
-    api.samples().then((list) => {
-      setSamples(list)
-      if (list.length > 0 && !result) {
-        runSample(list[1]?.id ?? list[0].id)
-      }
-    })
+    let active = true
+    api
+      .samples()
+      .then((list) => {
+        if (!active) return
+        setSamples(list)
+        if (list.length > 0 && !result) {
+          void runSample(list[1]?.id ?? list[0].id)
+        }
+      })
+      .catch((e: any) => {
+        if (active) setError(e?.message ?? 'Failed to load sample crates.')
+      })
+    return () => {
+      active = false
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -51,29 +77,39 @@ export function CrateScanner({ lots, preselectedLotId, onApplied }: Props) {
 
   const onUpload = async (file: File | undefined) => {
     if (!file) return
+    if (fileRef.current) fileRef.current.value = ''
+    if (!file.type.startsWith('image/')) {
+      setError('Please select a valid PNG, JPEG, or WEBP image file.')
+      return
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError('Image exceeds the 10 MB upload limit. Please compress or retake the photo.')
+      return
+    }
     setBusy(true)
     setError(null)
     setAppliedMsg(null)
     setActiveSample(null)
     try {
       setResult(await api.scanFile(file))
-    } catch (e) {
-      setError(String(e))
+    } catch (e: any) {
+      setError(e?.message ?? String(e))
     } finally {
       setBusy(false)
     }
   }
 
   const applyToLot = async () => {
-    if (!result) return
+    if (!result || !targetLotId) return
     setBusy(true)
+    setError(null)
     try {
       const note = `CV scan: ${result.grade} (${result.quality_score}), green ${result.greening_pct}%, rot ${result.rot_bruise_pct}%`
       const res = await api.applyScan(targetLotId, result.quality_score, result.grade, note)
       onApplied(res.dashboard, targetLotId)
       setAppliedMsg(`Synced to ${targetLotId} → ${result.grade} (${result.quality_score}/100). RSL & LP recomputed.`)
-    } catch (e) {
-      setError(String(e))
+    } catch (e: any) {
+      setError(e?.message ?? String(e))
     } finally {
       setBusy(false)
     }
@@ -145,8 +181,13 @@ export function CrateScanner({ lots, preselectedLotId, onApplied }: Props) {
       </div>
 
       {error && (
-        <div className="p-3.5 rounded-md border border-[#ff3b30]/50 bg-[#ff3b30]/10 text-[#ff8a82] text-xs font-mono">
-          {error}
+        <div className="p-3.5 rounded-md border border-[#ff3b30]/50 bg-[#ff3b30]/10 text-[#ff8a82] text-xs font-mono flex flex-wrap items-center justify-between gap-2">
+          <span>{error}</span>
+          {samples.length === 0 && (
+            <button onClick={loadSamples} className="px-3 py-1 rounded-full bg-[#b4ff39] text-[#040608] font-bold text-[10px]">
+              Retry
+            </button>
+          )}
         </div>
       )}
 
@@ -268,11 +309,11 @@ export function CrateScanner({ lots, preselectedLotId, onApplied }: Props) {
               <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#b4ff39]">
                 // Close Loop · Mutate Digital Twin
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                 <select
                   value={targetLotId}
                   onChange={(e) => setTargetLotId(e.target.value)}
-                  className="flex-1 bg-black/70 border border-white/15 rounded-full px-3.5 py-2 text-xs text-white font-mono focus:outline-none focus:border-[#b4ff39]"
+                  className="flex-1 min-w-0 bg-black/70 border border-white/15 rounded-full px-3.5 py-2 text-xs text-white font-mono focus:outline-none focus:border-[#b4ff39]"
                 >
                   {lots.map((l) => (
                     <option key={l.lot_id} value={l.lot_id}>
@@ -281,9 +322,9 @@ export function CrateScanner({ lots, preselectedLotId, onApplied }: Props) {
                   ))}
                 </select>
                 <MagneticButton
-                  disabled={busy}
+                  disabled={busy || !targetLotId}
                   onClick={applyToLot}
-                  className="px-4 py-2 rounded-full text-xs font-grotesk font-bold bg-[#b4ff39] text-[#040608] whitespace-nowrap"
+                  className="px-4 py-2 rounded-full text-xs font-grotesk font-bold bg-[#b4ff39] text-[#040608] whitespace-nowrap disabled:opacity-50"
                 >
                   Apply &amp; Recalc
                 </MagneticButton>

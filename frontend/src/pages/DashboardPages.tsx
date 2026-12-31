@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowRight,
   Bookmark,
@@ -68,6 +68,7 @@ export function DashboardOverviewPage() {
   const { data, user, notifications, dispatchLogs, runOutage, approveDispatch } = useApp()
   const navigate = useNavigate()
   const [b2bOrders, setB2bOrders] = useState<import('../types').B2BOrder[]>([])
+  const [approvingLot, setApprovingLot] = useState<string | null>(null)
 
   useEffect(() => {
     api.b2bOrders().then((r) => setB2bOrders(r.orders)).catch(() => {})
@@ -182,10 +183,18 @@ export function DashboardOverviewPage() {
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-xs text-[#b4ff39]">+{formatINR(l.gain_vs_fifo_inr)}</span>
                   <button
-                    onClick={() => approveDispatch(l.lot_id)}
-                    className="px-3 py-1.5 rounded-full bg-[#b4ff39]/15 hover:bg-[#b4ff39] text-[#b4ff39] hover:text-[#040608] font-mono text-[10px] font-bold border border-[#b4ff39]/35 transition"
+                    disabled={approvingLot === l.lot_id}
+                    onClick={async () => {
+                      setApprovingLot(l.lot_id)
+                      try {
+                        await approveDispatch(l.lot_id)
+                      } finally {
+                        setApprovingLot(null)
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-full bg-[#b4ff39]/15 hover:bg-[#b4ff39] text-[#b4ff39] hover:text-[#040608] font-mono text-[10px] font-bold border border-[#b4ff39]/35 transition disabled:opacity-50"
                   >
-                    Approve
+                    {approvingLot === l.lot_id ? '...' : 'Approve'}
                   </button>
                 </div>
               </div>
@@ -291,7 +300,7 @@ export function DashboardOverviewPage() {
 
 /* ---------- 2. Digital Twin Page (Sliders + New Lot Modal + Emergency Move + B2B) ---------- */
 export function DashboardTwinPage() {
-  const { data, liveTick, setDashboardData, runOutage, resetSim, refreshNotifications, toast } = useApp()
+  const { data, busySim, liveTick, setDashboardData, runOutage, resetSim, refreshNotifications, toast } = useApp()
   const [selectedLot, setSelectedLot] = useState<Lot | null>(null)
   const [showAdd, setShowAdd] = useState(false)
   const [outageHours, setOutageHours] = useState(0)
@@ -357,10 +366,11 @@ export function DashboardTwinPage() {
           </div>
           <div className="flex items-center gap-2">
             <button
+              disabled={busySim}
               onClick={() => runOutage(outageHours, ambientTemp)}
-              className="px-4 py-2 rounded-full bg-[#ff9f1c] text-[#040608] font-mono text-[11px] font-bold whitespace-nowrap"
+              className="px-4 py-2 rounded-full bg-[#ff9f1c] text-[#040608] font-mono text-[11px] font-bold whitespace-nowrap disabled:opacity-50"
             >
-              Simulate
+              {busySim ? 'Running...' : 'Simulate'}
             </button>
             {(data.scenario.outage_hours > 0 || data.scenario.mandi_crash_pct > 0) && (
               <button
@@ -411,7 +421,7 @@ export function DashboardTwinPage() {
           <form
             onSubmit={submitNewLot}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg glass-panel rounded-2xl p-6 border-[#b4ff39]/35 space-y-4 tab-stage"
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto glass-panel rounded-2xl p-6 border-[#b4ff39]/35 space-y-4 tab-stage"
           >
             <div>
               <div className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#b4ff39]">// Live Intake · SQLite + XGBoost</div>
@@ -445,11 +455,11 @@ export function DashboardTwinPage() {
               </label>
               <label className="block space-y-1">
                 <span className="font-mono text-[10px] uppercase text-slate-400">50-kg Bags</span>
-                <input type="number" min={20} max={5000} value={form.bags_50kg} onChange={(e) => setForm({ ...form, bags_50kg: Number(e.target.value) })} className="w-full bg-black/60 border border-white/15 rounded-lg px-3 py-2 text-xs font-mono text-white" />
+                <input required type="number" min={20} max={5000} value={form.bags_50kg} onChange={(e) => setForm({ ...form, bags_50kg: Math.max(20, Math.min(5000, Number(e.target.value) || 20)) })} className="w-full bg-black/60 border border-white/15 rounded-lg px-3 py-2 text-xs font-mono text-white" />
               </label>
               <label className="block space-y-1">
                 <span className="font-mono text-[10px] uppercase text-slate-400">Days Stored</span>
-                <input type="number" min={0} max={250} value={form.days_stored} onChange={(e) => setForm({ ...form, days_stored: Number(e.target.value) })} className="w-full bg-black/60 border border-white/15 rounded-lg px-3 py-2 text-xs font-mono text-white" />
+                <input required type="number" min={0} max={250} value={form.days_stored} onChange={(e) => setForm({ ...form, days_stored: Math.max(0, Math.min(250, Number(e.target.value) || 0)) })} className="w-full bg-black/60 border border-white/15 rounded-lg px-3 py-2 text-xs font-mono text-white" />
               </label>
               <label className="block space-y-1 sm:col-span-2">
                 <div className="flex justify-between font-mono text-[10px] uppercase">
@@ -854,8 +864,4 @@ function ProfileInner() {
       </form>
     </div>
   )
-}
-
-export function UnusedNavigateGuard() {
-  return <Navigate to="/dashboard" replace />
 }

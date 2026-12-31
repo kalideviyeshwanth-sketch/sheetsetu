@@ -9,11 +9,12 @@ written strictly to local gitignored backend/.admin_bootstrap_credentials.txt.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import os
 import secrets
 import sqlite3
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 
 import numpy as np
 
@@ -74,9 +75,25 @@ DEFAULT_CONTENT_SEED = [
 
 
 def get_conn() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=15.0)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout=15000")
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys=ON")
     return conn
+
+
+@contextmanager
+def db_conn() -> Iterator[sqlite3.Connection]:
+    conn = get_conn()
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def _ensure_column(cur: sqlite3.Cursor, table: str, column: str, definition: str) -> None:
@@ -179,6 +196,7 @@ def _create_tables(cur: sqlite3.Cursor) -> None:
         )
         """
     )
+    _ensure_v4_tables(cur)
 
 
 def _seed_v2_data(cur: sqlite3.Cursor) -> None:
@@ -583,14 +601,18 @@ def list_notifications(user_id: str = "global") -> List[Dict[str, Any]]:
     return [{**dict(r), "is_read": bool(r["is_read"])} for r in rows]
 
 
-def mark_notifications_read(notif_id: Optional[int] = None) -> None:
-    conn = get_conn()
-    if notif_id is not None:
-        conn.execute("UPDATE notifications SET is_read = 1 WHERE id = ?", (notif_id,))
-    else:
-        conn.execute("UPDATE notifications SET is_read = 1")
-    conn.commit()
-    conn.close()
+def mark_notifications_read(notif_id: Optional[int] = None, user_id: str = "demo-operator") -> None:
+    with db_conn() as conn:
+        if notif_id is not None:
+            conn.execute(
+                "UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id IN ('global', ?)",
+                (notif_id, user_id),
+            )
+        else:
+            conn.execute(
+                "UPDATE notifications SET is_read = 1 WHERE user_id IN ('global', ?)",
+                (user_id,),
+            )
 
 
 def add_dispatch_log(user_id: str, lot_id: str, action: str, channel: str, qty_qtl: float, expected_net_qtl: float, saved_inr: float) -> Dict[str, Any]:
@@ -633,11 +655,10 @@ def list_inquiries() -> List[Dict[str, Any]]:
     return [dict(r) for r in rows]
 
 
-def update_inquiry_status(inq_id: int, status: str) -> None:
-    conn = get_conn()
-    conn.execute("UPDATE contact_inquiries SET status = ? WHERE id = ?", (status, inq_id))
-    conn.commit()
-    conn.close()
+def update_inquiry_status(inq_id: int, status: str) -> bool:
+    with db_conn() as conn:
+        cur = conn.execute("UPDATE contact_inquiries SET status = ? WHERE id = ?", (status, inq_id))
+        return cur.rowcount > 0
 
 
 # ---------- CMS Content ----------
@@ -728,11 +749,13 @@ def update_system_settings(updates: Dict[str, str]) -> Dict[str, str]:
 
 
 def get_db_counts() -> Dict[str, int]:
-    conn = get_conn()
-    tables = ["users", "sessions", "chambers", "lots", "bookmarks", "notifications", "dispatch_logs", "contact_inquiries", "cms_content", "audit_logs", "map_locations"]
-    out = {t: int(conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]) for t in tables}
-    conn.close()
-    return out
+    tables = [
+        "users", "sessions", "chambers", "lots", "bookmarks",
+        "notifications", "dispatch_logs", "contact_inquiries",
+        "cms_content", "audit_logs", "map_locations", "b2b_orders",
+    ]
+    with db_conn() as conn:
+        return {t: int(conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]) for t in tables}
 
 
 # ---------- V4: Live Lot Intake, Emergency Chamber Re-Allocation & B2B Orders ----------
@@ -767,75 +790,70 @@ def create_new_lot(
     curing_days: float,
     quality_score: float,
 ) -> Dict[str, Any]:
-    conn = get_conn()
-    cur = conn.cursor()
-    _ensure_v4_tables(cur)
-    # Generate next LOT-### ID safely
-    ids = [int(r["lot_id"].split("-")[1]) for r in cur.execute("SELECT lot_id FROM lots").fetchall() if "-" in r["lot_id"] and r["lot_id"].split("-")[1].isdigit()]
-    next_num = (max(ids) + 1) if ids else 500
-    lot_id = f"LOT-{next_num}"
-    existing_in_ch = cur.execute("SELECT COUNT(*) FROM lots WHERE chamber_id = ?", (chamber_id,)).fetchone()[0]
-    row_idx = existing_in_ch // 5
-    col_idx = existing_in_ch % 5
-    qty_qtl = round(bags_50kg * 0.5, 1)
-    grade = "Processing-A" if quality_score >= 85 else "Table-A" if quality_score >= 70 else "Table-B" if quality_score >= 50 else "Divert-Starch"
+    with db_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        cur = conn.cursor()
+        _ensure_v4_tables(cur)
+        ids = [
+            int(r["lot_id"].split("-")[1])
+            for r in cur.execute("SELECT lot_id FROM lots").fetchall()
+            if "-" in r["lot_id"] and r["lot_id"].split("-")[1].isdigit()
+        ]
+        next_num = (max(ids) + 1) if ids else 500
+        lot_id = f"LOT-{next_num}"
+        existing_in_ch = cur.execute("SELECT COUNT(*) FROM lots WHERE chamber_id = ?", (chamber_id,)).fetchone()[0]
+        row_idx = existing_in_ch // 5
+        col_idx = existing_in_ch % 5
+        qty_qtl = round(bags_50kg * 0.5, 1)
+        grade = "Processing-A" if quality_score >= 85 else "Table-A" if quality_score >= 70 else "Table-B" if quality_score >= 50 else "Divert-Starch"
 
-    cur.execute(
-        """
-        INSERT INTO lots (lot_id, chamber_id, slot_row, slot_col, farmer_name, farmer_phone, block, variety, qty_qtl, bags_50kg, days_stored, curing_days, outage_hours_cum, quality_score, grade, last_scan_note)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, ?, ?, 'Live intake entry')
-        """,
-        (lot_id, chamber_id, row_idx, col_idx, farmer_name.strip(), farmer_phone.strip(), block.strip(), variety, qty_qtl, int(bags_50kg), round(days_stored, 1), round(curing_days, 1), round(quality_score, 1), grade),
-    )
-    conn.commit()
-    row = cur.execute("SELECT * FROM lots WHERE lot_id = ?", (lot_id,)).fetchone()
-    conn.close()
-    return dict(row)
+        cur.execute(
+            """
+            INSERT INTO lots (lot_id, chamber_id, slot_row, slot_col, farmer_name, farmer_phone, block, variety, qty_qtl, bags_50kg, days_stored, curing_days, outage_hours_cum, quality_score, grade, last_scan_note)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, ?, ?, 'Live intake entry')
+            """,
+            (lot_id, chamber_id, row_idx, col_idx, farmer_name.strip(), farmer_phone.strip(), block.strip(), variety, qty_qtl, int(bags_50kg), round(days_stored, 1), round(curing_days, 1), round(quality_score, 1), grade),
+        )
+        row = cur.execute("SELECT * FROM lots WHERE lot_id = ?", (lot_id,)).fetchone()
+        return dict(row)
 
 
 def move_lot_to_chamber(lot_id: str, target_chamber_id: str) -> Optional[Dict[str, Any]]:
-    conn = get_conn()
-    cur = conn.cursor()
-    exists_lot = cur.execute("SELECT * FROM lots WHERE lot_id = ?", (lot_id,)).fetchone()
-    exists_ch = cur.execute("SELECT chamber_id FROM chambers WHERE chamber_id = ?", (target_chamber_id,)).fetchone()
-    if not exists_lot or not exists_ch:
-        conn.close()
-        return None
-    count = cur.execute("SELECT COUNT(*) FROM lots WHERE chamber_id = ?", (target_chamber_id,)).fetchone()[0]
-    cur.execute(
-        "UPDATE lots SET chamber_id = ?, slot_row = ?, slot_col = ?, last_scan_note = ? WHERE lot_id = ?",
-        (target_chamber_id, count // 5, count % 5, f"Emergency FEFO transfer from {exists_lot['chamber_id']} -> {target_chamber_id}", lot_id),
-    )
-    conn.commit()
-    row = cur.execute("SELECT * FROM lots WHERE lot_id = ?", (lot_id,)).fetchone()
-    conn.close()
-    return dict(row)
+    with db_conn() as conn:
+        cur = conn.cursor()
+        exists_lot = cur.execute("SELECT * FROM lots WHERE lot_id = ?", (lot_id,)).fetchone()
+        exists_ch = cur.execute("SELECT chamber_id FROM chambers WHERE chamber_id = ?", (target_chamber_id,)).fetchone()
+        if not exists_lot or not exists_ch:
+            return None
+        count = cur.execute("SELECT COUNT(*) FROM lots WHERE chamber_id = ?", (target_chamber_id,)).fetchone()[0]
+        cur.execute(
+            "UPDATE lots SET chamber_id = ?, slot_row = ?, slot_col = ?, last_scan_note = ? WHERE lot_id = ?",
+            (target_chamber_id, count // 5, count % 5, f"Emergency FEFO transfer from {exists_lot['chamber_id']} -> {target_chamber_id}", lot_id),
+        )
+        row = cur.execute("SELECT * FROM lots WHERE lot_id = ?", (lot_id,)).fetchone()
+        return dict(row)
 
 
 def create_b2b_order(lot_id: str, buyer_name: str, buyer_district: str, qty_qtl: float, price_qtl: float, reason: str) -> Dict[str, Any]:
-    conn = get_conn()
-    cur = conn.cursor()
-    _ensure_v4_tables(cur)
-    po = f"PO-{secrets.token_hex(3).upper()}"
-    total = round(qty_qtl * price_qtl, 0)
-    cur.execute(
-        """
-        INSERT INTO b2b_orders (po_code, lot_id, buyer_name, buyer_district, qty_qtl, price_qtl, total_value_inr, reason, status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Matched', ?)
-        """,
-        (po, lot_id, buyer_name, buyer_district, qty_qtl, price_qtl, total, reason, utc_now_iso()),
-    )
-    conn.commit()
-    row = cur.execute("SELECT * FROM b2b_orders WHERE id = ?", (cur.lastrowid,)).fetchone()
-    conn.close()
-    return dict(row)
+    with db_conn() as conn:
+        cur = conn.cursor()
+        _ensure_v4_tables(cur)
+        po = f"PO-{secrets.token_hex(3).upper()}"
+        total = round(qty_qtl * price_qtl, 0)
+        cur.execute(
+            """
+            INSERT INTO b2b_orders (po_code, lot_id, buyer_name, buyer_district, qty_qtl, price_qtl, total_value_inr, reason, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Matched', ?)
+            """,
+            (po, lot_id, buyer_name, buyer_district, qty_qtl, price_qtl, total, reason, utc_now_iso()),
+        )
+        row = cur.execute("SELECT * FROM b2b_orders WHERE id = ?", (cur.lastrowid,)).fetchone()
+        return dict(row)
 
 
 def list_b2b_orders() -> List[Dict[str, Any]]:
-    conn = get_conn()
-    cur = conn.cursor()
-    _ensure_v4_tables(cur)
-    conn.commit()
-    rows = cur.execute("SELECT * FROM b2b_orders ORDER BY id DESC LIMIT 40").fetchall()
-    conn.close()
-    return [dict(r) for r in rows]
+    with db_conn() as conn:
+        cur = conn.cursor()
+        _ensure_v4_tables(cur)
+        rows = cur.execute("SELECT * FROM b2b_orders ORDER BY id DESC LIMIT 40").fetchall()
+        return [dict(r) for r in rows]

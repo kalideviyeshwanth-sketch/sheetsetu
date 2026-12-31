@@ -190,6 +190,13 @@ export function AdminUsersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/70">
+              {list.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-5 py-8 text-center font-mono text-xs text-slate-400">
+                    No users match the selected filters.
+                  </td>
+                </tr>
+              )}
               {list.map((u) => (
                 <tr key={u.user_id} className="hover:bg-slate-800/30">
                   <td className="px-5 py-3.5">
@@ -297,16 +304,24 @@ export function AdminContentPage() {
   }
 
   const toggleStatus = async (it: CmsItem) => {
-    const next = it.status === 'published' ? 'draft' : 'published'
-    await api.adminUpdateContent(it.id, { title: it.title, category: it.category, kind: it.kind, status: next, body: it.body })
-    toast('info', `Marked "${it.title.slice(0, 28)}..." as ${next}.`)
-    await load()
+    try {
+      const next = it.status === 'published' ? 'draft' : 'published'
+      await api.adminUpdateContent(it.id, { title: it.title, category: it.category, kind: it.kind, status: next, body: it.body })
+      toast('info', `Marked "${it.title.slice(0, 28)}..." as ${next}.`)
+      await load()
+    } catch (e: any) {
+      toast('error', e?.message ?? 'Failed to update status')
+    }
   }
 
   const remove = async (id: number) => {
-    await api.adminDeleteContent(id)
-    toast('info', 'Content item deleted.')
-    await load()
+    try {
+      await api.adminDeleteContent(id)
+      toast('info', 'Content item deleted.')
+      await load()
+    } catch (e: any) {
+      toast('error', e?.message ?? 'Failed to delete entry')
+    }
   }
 
   return (
@@ -389,9 +404,11 @@ export function AdminContentPage() {
 export function AdminAnalyticsPage() {
   const [rangeDays, setRangeDays] = useState(30)
   const [analytics, setAnalytics] = useState<any | null>(null)
+  const [err, setErr] = useState<string | null>(null)
 
   useEffect(() => {
-    api.adminAnalytics(rangeDays).then(setAnalytics).catch(() => {})
+    setErr(null)
+    api.adminAnalytics(rangeDays).then(setAnalytics).catch((e: any) => setErr(e?.message ?? 'Failed to load analytics'))
   }, [rangeDays])
 
   const exportCsv = () => {
@@ -431,7 +448,9 @@ export function AdminAnalyticsPage() {
         </div>
       </div>
 
-      {!analytics ? (
+      {err ? (
+        <div className="p-4 rounded-xl bg-rose-950/40 border border-rose-500/40 text-rose-200 text-xs font-mono">{err}</div>
+      ) : !analytics ? (
         <div className="py-16 font-mono text-xs text-blue-300">Computing analytics...</div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -484,9 +503,13 @@ export function AdminAuditPage() {
   }, [])
 
   const updateStatus = async (id: number, status: ContactInquiry['status']) => {
-    const res = await api.adminUpdateInquiry(id, status)
-    setInquiries(res.inquiries)
-    toast('success', `Inquiry #${id} marked ${status}.`)
+    try {
+      const res = await api.adminUpdateInquiry(id, status)
+      setInquiries(res.inquiries)
+      toast('success', `Inquiry #${id} marked ${status}.`)
+    } catch (e: any) {
+      toast('error', e?.message ?? 'Failed to update inquiry')
+    }
   }
 
   return (
@@ -635,6 +658,10 @@ export function AdminSettingsPage() {
         <label className="block space-y-1.5">
           <span className="font-mono text-[10px] uppercase text-slate-400">Default Global Risk Aversion (λ)</span>
           <input
+            type="number"
+            min={0}
+            max={1}
+            step={0.05}
             value={settings.default_risk_aversion ?? '0.35'}
             onChange={(e) => setSettings({ ...settings, default_risk_aversion: e.target.value })}
             className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3.5 py-2 text-xs font-mono text-white"

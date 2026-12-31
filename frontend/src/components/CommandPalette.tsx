@@ -7,6 +7,7 @@ import { SearchResults } from '../types'
 
 const QUICK_ROUTES = [
   { label: 'Overview Dashboard', path: '/dashboard', hint: 'SaaS Workspace' },
+  { label: 'UP Cold-Chain Map', path: '/map', hint: 'Interactive Leaflet' },
   { label: '6-Chamber Digital Twin', path: '/dashboard/twin', hint: 'Live Telemetry' },
   { label: 'Crate Vision CV Lab', path: '/dashboard/scanner', hint: 'OpenCV Defect Scan' },
   { label: 'Mandi & LP Optimizer', path: '/dashboard/optimizer', hint: 'P10–P90 Fan Chart' },
@@ -14,7 +15,7 @@ const QUICK_ROUTES = [
   { label: 'Explore All 60 Lots', path: '/explore', hint: 'Search & Filters' },
   { label: 'Technology & AI Benchmarks', path: '/technology', hint: 'XGBoost · CQR · LP' },
   { label: 'Pricing & Pilot ROI Calculator', path: '/pricing', hint: 'Estimate ₹ Saved' },
-  { label: 'Settings & LP Risk Lambda', path: '/dashboard/settings', hint: 'Preferences' },
+  { label: 'Settings & LP Risk Lambda', path: '/settings', hint: 'Preferences' },
   { label: 'Request Agra Pilot', path: '/contact', hint: 'Contact Form' },
 ]
 
@@ -41,6 +42,8 @@ export function CommandPalette() {
       try {
         const res = await api.search(query)
         if (active) setResults(res)
+      } catch {
+        if (active) setResults(null)
       } finally {
         if (active) setLoading(false)
       }

@@ -5,6 +5,16 @@ export default defineConfig({
   plugins: [react()],
   build: {
     target: ['es2019', 'safari14'],
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          charts: ['recharts'],
+          maps: ['leaflet'],
+          icons: ['lucide-react'],
+        },
+      },
+    },
   },
   server: {
     port: 5173,

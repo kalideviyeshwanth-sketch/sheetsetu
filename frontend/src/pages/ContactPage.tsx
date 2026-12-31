@@ -197,7 +197,7 @@ export function ContactPage() {
                     min={100}
                     max={100000}
                     value={capacityMt}
-                    onChange={(e) => setCapacityMt(Number(e.target.value))}
+                    onChange={(e) => setCapacityMt(Math.max(100, Math.min(100000, Number(e.target.value) || 100)))}
                     className="w-full bg-black/50 border border-white/15 rounded-lg px-4 py-2.5 text-sm text-white font-mono focus:outline-none focus:border-[#b4ff39]"
                   />
                 </div>

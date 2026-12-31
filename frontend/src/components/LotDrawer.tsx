@@ -25,9 +25,17 @@ export function LotDrawer({ lot, chambers = [], onClose, onOpenScannerForLot, on
   useEffect(() => {
     setAdv(null)
     setSpeaking(false)
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel()
+    }
     if (lot) {
       const healthy = chambers.find((c) => c.chamber_id !== lot.chamber_id && c.status === 'HEALTHY')
       setTargetBay(healthy?.chamber_id ?? (lot.chamber_id === 'CH-04' ? 'CH-01' : 'CH-04'))
+    }
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel()
+      }
     }
   }, [lot?.lot_id, chambers])
 
@@ -65,6 +73,8 @@ export function LotDrawer({ lot, chambers = [], onClose, onOpenScannerForLot, on
     setLoadingAdv(true)
     try {
       setAdv(await api.advisory(lot.lot_id))
+    } catch (e: any) {
+      toast('error', e?.message ?? 'Could not compose advisory.')
     } finally {
       setLoadingAdv(false)
     }

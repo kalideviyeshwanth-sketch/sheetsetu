@@ -11,9 +11,10 @@ export function FaqPage() {
   const [query, setQuery] = useState('')
   const [cat, setCat] = useState('ALL')
   const [openIdx, setOpenIdx] = useState<number | null>(0)
+  const [err, setErr] = useState<string | null>(null)
 
   useEffect(() => {
-    api.publicContent().then((res) => setItems(res.items)).catch(() => {})
+    api.publicContent().then((res) => setItems(res.items)).catch((e: any) => setErr(e?.message ?? 'Failed to load published articles.'))
   }, [])
 
   const cats = ['ALL', ...Array.from(new Set(items.map((i) => i.category)))]
@@ -51,6 +52,11 @@ export function FaqPage() {
         </div>
       </div>
 
+      {err && (
+        <div className="p-4 rounded-xl border border-[#ff9f1c]/40 bg-[#ff9f1c]/10 text-[#ffd08a] text-xs font-mono">
+          {err}
+        </div>
+      )}
       <div className="space-y-3">
         {list.map((item, idx) => {
           const open = openIdx === idx

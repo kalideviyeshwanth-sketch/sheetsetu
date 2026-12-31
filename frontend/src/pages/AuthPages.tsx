@@ -10,7 +10,8 @@ export function LoginPage() {
   const { loginWithToken, signInDemo, toast } = useApp()
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  const nextParam = params.get('next')
+  const rawNext = params.get('next')
+  const nextParam = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : null
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -22,7 +23,7 @@ export function LoginPage() {
     setErr(null)
     setBusy(true)
     try {
-      const res = await api.login(email, password)
+      const res = await api.login(email.trim(), password)
       await loginWithToken(res.token, res.user, res.preferences)
       toast('success', `Signed in as ${res.user.full_name} (${res.user.role}).`)
       const target = nextParam || (res.user.role === 'ADMIN' ? '/admin' : '/dashboard')

@@ -12,14 +12,18 @@ from __future__ import annotations
 import asyncio
 import json
 import random
+import sqlite3
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB cap to prevent OOM on free-tier containers
 
 from backend.advisory import build_farmer_advisory
 from backend.auth import verify_password
@@ -106,10 +110,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -291,8 +296,8 @@ class CrashPayload(BaseModel):
 
 class ApplyScanPayload(BaseModel):
     quality_score: float = Field(ge=0.0, le=100.0)
-    grade: str
-    note: str = "Updated from live Crate Vision scan"
+    grade: str = Field(min_length=2, max_length=32)
+    note: str = Field(default="Updated from live Crate Vision scan", max_length=240)
 
 
 class RegisterPayload(BaseModel):
@@ -326,12 +331,12 @@ class PreferencesPayload(BaseModel):
 
 
 class DispatchPayload(BaseModel):
-    lot_id: str
-    action: str
-    channel: str
-    qty_qtl: float
-    expected_net_qtl: float
-    saved_inr: float
+    lot_id: str = Field(min_length=3, max_length=24)
+    action: str = Field(min_length=2, max_length=60)
+    channel: str = Field(min_length=2, max_length=80)
+    qty_qtl: float = Field(gt=0.0, le=50000.0)
+    expected_net_qtl: float = Field(ge=-10000.0, le=50000.0)
+    saved_inr: float = Field(ge=0.0, le=100000000.0)
 
 
 class ContactPayload(BaseModel):
@@ -404,12 +409,18 @@ def add_lot(payload: NewLotPayload, user: Optional[Dict[str, Any]] = Depends(opt
 
 @app.post("/api/lots/{lot_id}/move")
 def move_lot(lot_id: str, payload: MoveLotPayload, user: Optional[Dict[str, Any]] = Depends(optional_user)) -> Dict[str, Any]:
+    existing_lots = {l["lot_id"]: l for l in fetch_lots()}
+    if lot_id not in existing_lots:
+        raise HTTPException(status_code=404, detail=f"Lot '{lot_id}' not found")
+    valid_chs = {c["chamber_id"] for c in fetch_chambers()}
+    if payload.target_chamber_id not in valid_chs:
+        raise HTTPException(status_code=404, detail=f"Target chamber '{payload.target_chamber_id}' not found.")
+    if existing_lots[lot_id]["chamber_id"] == payload.target_chamber_id:
+        raise HTTPException(status_code=400, detail="Lot is already in that chamber.")
     before_board = _evaluate_portfolio()
     before_lot = next((l for l in before_board["lots"] if l["lot_id"] == lot_id), None)
     if not before_lot:
         raise HTTPException(status_code=404, detail=f"Lot '{lot_id}' not found")
-    if before_lot["chamber_id"] == payload.target_chamber_id:
-        raise HTTPException(status_code=400, detail="Lot is already in that chamber.")
     moved = move_lot_to_chamber(lot_id, payload.target_chamber_id)
     if not moved:
         raise HTTPException(status_code=404, detail="Target chamber not found.")
@@ -562,11 +573,15 @@ def scan_sample(sample_id: str) -> Dict[str, Any]:
 
 @app.post("/api/scan")
 async def scan_uploaded_image(file: UploadFile = File(...)) -> Dict[str, Any]:
-    data = await file.read()
+    if file.content_type and not file.content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="Only image files (PNG, JPEG, WEBP) are supported.")
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
     if not data:
         raise HTTPException(status_code=400, detail="Empty file uploaded.")
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Image exceeds 10 MB upload limit.")
     try:
-        return {"source": file.filename or "upload", **inspect_crate_image(data)}
+        return {"source": Path(file.filename or "upload").name, **inspect_crate_image(data)}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -583,8 +598,9 @@ def apply_scan(lot_id: str, payload: ApplyScanPayload, user: Optional[Dict[str, 
 
 
 @app.get("/api/advisory/{lot_id}")
-def get_advisory(lot_id: str) -> Dict[str, Any]:
-    board = _evaluate_portfolio()
+def get_advisory(lot_id: str, user: Optional[Dict[str, Any]] = Depends(optional_user)) -> Dict[str, Any]:
+    override = float(get_preferences(user["user_id"])["risk_aversion"]) if user else None
+    board = _evaluate_portfolio(risk_aversion_override=override)
     match = next((l for l in board["lots"] if l["lot_id"] == lot_id), None)
     if not match:
         raise HTTPException(status_code=404, detail="Lot not found")
@@ -628,7 +644,10 @@ def register(payload: RegisterPayload) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail="Enter a valid email address.")
     if get_user_by_email(payload.email):
         raise HTTPException(status_code=409, detail="Email is already registered.")
-    user = create_user(payload.full_name, payload.email, payload.password, payload.sheetgrah_name, payload.district, payload.phone)
+    try:
+        user = create_user(payload.full_name, payload.email, payload.password, payload.sheetgrah_name, payload.district, payload.phone)
+    except sqlite3.IntegrityError:
+        raise HTTPException(status_code=409, detail="Email is already registered.")
     token = create_session(user["user_id"])
     log_audit(user["user_id"], user["email"], "user.registered", "user", user["user_id"], f"New USER registration from {payload.district}")
     return {"token": token, "user": user, "preferences": get_preferences(user["user_id"])}
@@ -692,7 +711,6 @@ def save_preferences(payload: PreferencesPayload, user: Dict[str, Any] = Depends
     if payload.default_mandi not in MANDI_SPECS:
         raise HTTPException(status_code=400, detail="Invalid mandi.")
     prefs = update_preferences(user["user_id"], payload.theme, payload.default_mandi, payload.risk_aversion, payload.alert_ari_threshold, payload.whatsapp_auto_draft, payload.email_digest)
-    SIM_STATE["risk_aversion"] = payload.risk_aversion
     return {"preferences": prefs, "dashboard": _evaluate_portfolio(risk_aversion_override=payload.risk_aversion)}
 
 
@@ -717,13 +735,16 @@ def get_notifications(user: Optional[Dict[str, Any]] = Depends(optional_user)) -
 
 
 @app.post("/api/notifications/read")
-def read_all_notifications(notif_id: Optional[int] = Query(default=None)) -> Dict[str, str]:
-    mark_notifications_read(notif_id)
+def read_all_notifications(notif_id: Optional[int] = Query(default=None), user: Optional[Dict[str, Any]] = Depends(optional_user)) -> Dict[str, str]:
+    uid = user["user_id"] if user else "demo-operator"
+    mark_notifications_read(notif_id, user_id=uid)
     return {"status": "ok"}
 
 
 @app.post("/api/dispatch/approve")
 def approve_dispatch(payload: DispatchPayload, user: Optional[Dict[str, Any]] = Depends(optional_user)) -> Dict[str, Any]:
+    if not any(l["lot_id"] == payload.lot_id for l in fetch_lots()):
+        raise HTTPException(status_code=404, detail=f"Lot '{payload.lot_id}' not found.")
     uid = user["user_id"] if user else "demo-operator"
     email = user["email"] if user else "demo-guest"
     entry = add_dispatch_log(uid, payload.lot_id, payload.action, payload.channel, payload.qty_qtl, payload.expected_net_qtl, payload.saved_inr)
@@ -750,7 +771,7 @@ def get_user_activity(user: Optional[Dict[str, Any]] = Depends(optional_user)) -
 
 @app.post("/api/contact")
 def submit_contact(payload: ContactPayload) -> Dict[str, Any]:
-    if "@" not in payload.email:
+    if "@" not in payload.email or "." not in payload.email.split("@")[-1]:
         raise HTTPException(status_code=400, detail="Enter a valid email address.")
     receipt = create_contact_inquiry(payload.full_name, payload.email, payload.phone, payload.sheetgrah_name, payload.district, payload.capacity_mt, payload.message)
     add_notification("info", f"New Pilot Request ({receipt['ref_code']})", f"{payload.sheetgrah_name}, {payload.district} ({payload.capacity_mt:.0f} MT).")
@@ -880,7 +901,8 @@ def admin_inquiries(admin: Dict[str, Any] = Depends(require_admin)) -> Dict[str,
 
 @app.patch("/api/admin/inquiries/{inq_id}")
 def admin_update_inquiry(inq_id: int, payload: InquiryStatusPayload, admin: Dict[str, Any] = Depends(require_admin)) -> Dict[str, Any]:
-    update_inquiry_status(inq_id, payload.status)
+    if not update_inquiry_status(inq_id, payload.status):
+        raise HTTPException(status_code=404, detail="Inquiry not found.")
     log_audit(admin["user_id"], admin["email"], "inquiry.updated", "inquiry", str(inq_id), f"Inquiry #{inq_id} status → {payload.status}")
     return {"status": "ok", "inquiries": list_inquiries()}
 
@@ -897,12 +919,27 @@ def admin_get_settings(admin: Dict[str, Any] = Depends(require_admin)) -> Dict[s
 @app.put("/api/admin/settings")
 def admin_save_settings(updates: Dict[str, str], admin: Dict[str, Any] = Depends(require_admin)) -> Dict[str, Any]:
     allowed = {"maintenance_mode", "allow_public_signup", "default_risk_aversion", "telemetry_interval_sec", "data_feed_mode"}
-    filtered = {k: str(v) for k, v in updates.items() if k in allowed}
+    filtered = {k: str(v).strip() for k, v in updates.items() if k in allowed}
+    for bool_key in ("maintenance_mode", "allow_public_signup"):
+        if bool_key in filtered and filtered[bool_key] not in ("true", "false"):
+            raise HTTPException(status_code=400, detail=f"{bool_key} must be 'true' or 'false'.")
+    if "telemetry_interval_sec" in filtered:
+        try:
+            iv = float(filtered["telemetry_interval_sec"])
+            if not (0.5 <= iv <= 60.0):
+                raise ValueError()
+            filtered["telemetry_interval_sec"] = str(round(iv, 1))
+        except ValueError:
+            raise HTTPException(status_code=400, detail="telemetry_interval_sec must be between 0.5 and 60.")
     if "default_risk_aversion" in filtered:
         try:
-            SIM_STATE["risk_aversion"] = max(0.0, min(1.0, float(filtered["default_risk_aversion"])))
+            rv = float(filtered["default_risk_aversion"])
+            if not (0.0 <= rv <= 1.0):
+                raise ValueError()
+            SIM_STATE["risk_aversion"] = round(rv, 2)
+            filtered["default_risk_aversion"] = str(SIM_STATE["risk_aversion"])
         except ValueError:
-            raise HTTPException(status_code=400, detail="default_risk_aversion must be numeric.")
+            raise HTTPException(status_code=400, detail="default_risk_aversion must be between 0.0 and 1.0.")
     saved = update_system_settings(filtered)
     log_audit(admin["user_id"], admin["email"], "system.settings_updated", "settings", "global", f"Keys updated: {', '.join(filtered.keys())}")
     return {"settings": saved}
@@ -927,5 +964,5 @@ async def telemetry_ws(websocket: WebSocket) -> None:
             ]
             await websocket.send_json({"scenario": SIM_STATE["active_scenario"], "readings": readings})
             await asyncio.sleep(2.5)
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, RuntimeError, OSError):
         return

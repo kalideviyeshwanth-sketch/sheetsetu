@@ -177,9 +177,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setLoading(false)
   }, [])
 
-  // Initial bootstrap: auth check + dashboard + secondary data
+  // Initial bootstrap: run dashboard in parallel with auth check for faster mobile load
   useEffect(() => {
     const boot = async () => {
+      const dashPromise = refreshDashboard()
       const tok = getStoredToken()
       if (tok) {
         try {
@@ -192,7 +193,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
       }
       setAuthReady(true)
-      await Promise.all([refreshDashboard(), refreshBookmarks(), refreshNotifications(), refreshDispatchLogs()])
+      await Promise.all([dashPromise, refreshBookmarks(), refreshNotifications(), refreshDispatchLogs()])
     }
     boot()
   }, [refreshDashboard, refreshBookmarks, refreshNotifications, refreshDispatchLogs])
@@ -263,6 +264,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setData(next)
         await refreshNotifications()
         toast('warning', `Simulated ${hours}h outage @ ${ambient}°C — avg RSL now ${next.kpis.avg_rsl_days}d`)
+      } catch (err: any) {
+        toast('error', err?.message ?? 'Outage simulation failed')
       } finally {
         setBusySim(false)
       }
@@ -278,6 +281,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setData(next)
         await refreshNotifications()
         toast('error', `Simulated -${pct}% mandi crash — ${next.kpis.critical_lots} critical lots flagged`)
+      } catch (err: any) {
+        toast('error', err?.message ?? 'Crash simulation failed')
       } finally {
         setBusySim(false)
       }
@@ -292,6 +297,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setData(next)
       await refreshNotifications()
       toast('success', 'Baseline Agra sheetgrah simulation restored.')
+    } catch (err: any) {
+      toast('error', err?.message ?? 'Failed to reset simulation')
     } finally {
       setBusySim(false)
     }
@@ -299,34 +306,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const toggleBookmark = useCallback(
     async (lotId: string) => {
-      const res = await api.toggleBookmark(lotId)
-      setBookmarks(res.bookmarks)
-      toast('info', res.saved ? `Saved ${lotId} to your watchlist.` : `Removed ${lotId} from saved lots.`)
+      try {
+        const res = await api.toggleBookmark(lotId)
+        setBookmarks(res.bookmarks)
+        toast('info', res.saved ? `Saved ${lotId} to your watchlist.` : `Removed ${lotId} from saved lots.`)
+      } catch (err: any) {
+        toast('error', err?.message ?? 'Failed to update bookmark')
+      }
     },
     [toast],
   )
 
   const markNotifsRead = useCallback(async () => {
-    await api.markAllRead()
-    await refreshNotifications()
-    toast('info', 'All notifications marked read.')
+    try {
+      await api.markAllRead()
+      await refreshNotifications()
+      toast('info', 'All notifications marked read.')
+    } catch (err: any) {
+      toast('error', err?.message ?? 'Failed to mark notifications read')
+    }
   }, [refreshNotifications, toast])
 
   const approveDispatch = useCallback(
     async (lotId: string) => {
       const lot = data?.lots.find((l) => l.lot_id === lotId)
       if (!lot) return
-      const res = await api.approveDispatch({
-        lot_id: lot.lot_id,
-        action: lot.best_action,
-        channel: lot.best_channel,
-        qty_qtl: lot.qty_qtl,
-        expected_net_qtl: lot.expected_net_qtl,
-        saved_inr: lot.gain_vs_fifo_inr,
-      })
-      setDispatchLogs(res.logs)
-      await refreshNotifications()
-      toast('success', `Dispatch approved: ${lot.lot_id} → ${lot.best_channel}`)
+      try {
+        const res = await api.approveDispatch({
+          lot_id: lot.lot_id,
+          action: lot.best_action,
+          channel: lot.best_channel,
+          qty_qtl: lot.qty_qtl,
+          expected_net_qtl: lot.expected_net_qtl,
+          saved_inr: lot.gain_vs_fifo_inr,
+        })
+        setDispatchLogs(res.logs)
+        await refreshNotifications()
+        toast('success', `Dispatch approved: ${lot.lot_id} → ${lot.best_channel}`)
+      } catch (err: any) {
+        toast('error', err?.message ?? 'Failed to approve dispatch')
+      }
     },
     [data, refreshNotifications, toast],
   )
@@ -357,16 +376,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setStoredToken(null)
     setUser(null)
     setPreferences(DEFAULT_PREFS)
+    setBookmarks([])
+    setRecentViews([])
     toast('info', 'Signed out cleanly.')
-  }, [toast])
+    void refreshDashboard()
+  }, [toast, refreshDashboard])
 
   const savePreferences = useCallback(
     async (prefs: Omit<UserPreferences, 'updated_at'>) => {
-      const res = await api.savePreferences(prefs)
-      setPreferences(res.preferences)
-      setTheme(res.preferences.theme)
-      setData(res.dashboard)
-      toast('success', 'Preferences saved & LP risk aversion λ updated live!')
+      try {
+        const res = await api.savePreferences(prefs)
+        setPreferences(res.preferences)
+        setTheme(res.preferences.theme)
+        setData(res.dashboard)
+        toast('success', 'Preferences saved & LP risk aversion λ updated live!')
+      } catch (err: any) {
+        toast('error', err?.message ?? 'Failed to save preferences')
+        throw err
+      }
     },
     [toast],
   )

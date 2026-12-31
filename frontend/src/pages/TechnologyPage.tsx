@@ -9,9 +9,10 @@ import { Reveal, TiltCard } from '../components/InteractivePrimitives'
 export function TechnologyPage() {
   const [metrics, setMetrics] = useState<Record<string, any> | null>(null)
   const [samples, setSamples] = useState<SampleCrate[]>([])
+  const [err, setErr] = useState<string | null>(null)
 
   useEffect(() => {
-    api.metrics().then(setMetrics).catch(() => {})
+    api.metrics().then(setMetrics).catch((e: any) => setErr(e?.message ?? 'Could not fetch live /api/metrics.'))
     api.samples().then(setSamples).catch(() => {})
   }, [])
 
@@ -40,6 +41,11 @@ export function TechnologyPage() {
       </Reveal>
 
       {/* Engine 1 & Engine 3 Live Metrics Tables */}
+      {err && (
+        <div className="p-4 rounded-xl border border-[#ff9f1c]/40 bg-[#ff9f1c]/10 text-[#ffd08a] text-xs font-mono">
+          {err}
+        </div>
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <TiltCard spotColor="rgba(56,249,215,0.16)" className="glass-panel rounded-xl p-7 border-[#38f9d7]/25 space-y-5 h-full tab-stage">
           <div className="flex items-center justify-between">

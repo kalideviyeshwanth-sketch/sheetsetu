@@ -20,13 +20,19 @@ import numpy as np
 
 def _safe_decode(image_bytes: bytes) -> np.ndarray:
     arr = np.frombuffer(image_bytes, dtype=np.uint8)
-    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    try:
+        img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    except cv2.error as exc:
+        raise ValueError("Could not decode image bytes. Upload a valid PNG/JPEG photo.") from exc
     if img is None:
         raise ValueError("Could not decode image bytes. Upload a valid PNG/JPEG photo.")
     h, w = img.shape[:2]
-    if w > 960:
-        scale = 960.0 / w
-        img = cv2.resize(img, (int(w * scale), int(h * scale)))
+    if h < 32 or w < 32:
+        raise ValueError("Image is too small. Upload a clear crate photo (at least 32x32 px).")
+    max_dim = max(h, w)
+    if max_dim > 960:
+        scale = 960.0 / max_dim
+        img = cv2.resize(img, (max(1, int(w * scale)), max(1, int(h * scale))))
     return img
 
 
