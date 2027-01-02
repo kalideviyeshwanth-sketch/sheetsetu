@@ -164,7 +164,7 @@ export function TechnologyPage() {
                 className="group rounded-lg overflow-hidden border border-white/10 bg-black/50 hover:border-[#b4ff39]/60 transition"
               >
                 <div className="h-32 overflow-hidden">
-                  <img src={s.url} alt={s.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                  <img src={s.url} alt={s.title} loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
                 </div>
                 <div className="p-3">
                   <div className="text-xs font-grotesk font-semibold text-white">{s.title}</div>

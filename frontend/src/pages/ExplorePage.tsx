@@ -12,6 +12,7 @@ export function ExplorePage() {
   const [varietyFilter, setVarietyFilter] = useState<string>('ALL')
   const [chamberFilter, setChamberFilter] = useState<string>('ALL')
   const [sortBy, setSortBy] = useState<'ari' | 'rsl' | 'gain' | 'qty'>('ari')
+  const [visibleCount, setVisibleCount] = useState(12)
 
   const filtered = useMemo(() => {
     if (!data) return []
@@ -149,8 +150,8 @@ export function ExplorePage() {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filtered.map((lot) => {
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 content-vis-auto">
+          {filtered.slice(0, visibleCount).map((lot) => {
             const isSaved = bookmarks.includes(lot.lot_id)
             const spot =
               lot.status === 'CRITICAL'
@@ -217,6 +218,16 @@ export function ExplorePage() {
               </TiltCard>
             )
           })}
+        </div>
+      )}
+      {data && filtered.length > visibleCount && (
+        <div className="flex justify-center pt-2">
+          <button
+            onClick={() => setVisibleCount((c) => c + 12)}
+            className="px-6 py-2.5 rounded-full border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-mono text-white transition"
+          >
+            Load More Lots ({filtered.length - visibleCount} remaining)
+          </button>
         </div>
       )}
     </div>

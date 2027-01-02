@@ -175,7 +175,7 @@ export function HomePage() {
       </section>
 
       {/* 2. INTERACTIVE "HOW IT WORKS" STORYTELLING BAND */}
-      <section className="max-w-[1440px] mx-auto px-5 lg:px-10 py-20 space-y-10">
+      <section className="max-w-[1440px] mx-auto px-5 lg:px-10 py-20 space-y-10 content-vis-auto">
         <Reveal>
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-6">
             <div>
@@ -236,7 +236,7 @@ export function HomePage() {
       </section>
 
       {/* 3. DISTINCT DESTINATION SHOWCASE GRID (6 UNIQUE ROUTES!) */}
-      <section className="max-w-[1440px] mx-auto px-5 lg:px-10 py-10 space-y-6">
+      <section className="max-w-[1440px] mx-auto px-5 lg:px-10 py-10 space-y-6 content-vis-auto">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[
             { icon: <Cpu className="w-5 h-5 text-[#38f9d7]" />, tag: 'AI Benchmarks', title: 'Live Validation Metrics', desc: 'Inspect verified XGBoost R² 0.9916 & CQR 82.6–98.6% coverage tables.', to: '/technology', label: 'Open /technology' },
@@ -266,7 +266,7 @@ export function HomePage() {
       </section>
 
       {/* 4. TWO-SIDED PLATFORM CTA */}
-      <section className="max-w-[1440px] mx-auto px-5 lg:px-10 py-16">
+      <section className="max-w-[1440px] mx-auto px-5 lg:px-10 py-16 content-vis-auto">
         <Reveal>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div className="glass-panel rounded-2xl p-8 border-[#b4ff39]/30 space-y-4">

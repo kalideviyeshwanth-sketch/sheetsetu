@@ -16,6 +16,7 @@ export function AbandonmentQueue({ fefoQueue, onSelectLot }: Props) {
   const [advisory, setAdvisory] = useState<FarmerAdvisory | null>(null)
   const [loadingId, setLoadingId] = useState<string | null>(null)
   const [speaking, setSpeaking] = useState(false)
+  const [visibleRows, setVisibleRows] = useState(20)
 
   useEffect(() => {
     return () => {
@@ -96,7 +97,7 @@ export function AbandonmentQueue({ fefoQueue, onSelectLot }: Props) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
-                {rows.map((l) => (
+                {rows.slice(0, visibleRows).map((l) => (
                   <tr key={l.lot_id} className="hover:bg-white/[0.035] transition-colors">
                     <td className="px-4 py-3 font-mono whitespace-nowrap">
                       <button onClick={() => onSelectLot(l)} className="text-[#38f9d7] hover:underline font-bold whitespace-nowrap">
@@ -145,6 +146,16 @@ export function AbandonmentQueue({ fefoQueue, onSelectLot }: Props) {
               </tbody>
             </table>
           </div>
+          {rows.length > visibleRows && (
+            <div className="px-4 py-3 border-t border-white/10 flex justify-center">
+              <button
+                onClick={() => setVisibleRows((v) => v + 20)}
+                className="px-4 py-1.5 rounded-full border border-white/15 bg-white/5 hover:bg-white/10 font-mono text-[11px] text-white transition"
+              >
+                Show More ({rows.length - visibleRows} remaining)
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Sleek Phone Frame Preview */}

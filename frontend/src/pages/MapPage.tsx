@@ -24,6 +24,7 @@ export function MapPage() {
   const [selected, setSelected] = useState<MapLocation | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [mapZoom, setMapZoom] = useState(7)
 
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
@@ -75,6 +76,7 @@ export function MapPage() {
 
     layerGroupRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
+    map.on('zoomend', () => setMapZoom(map.getZoom()))
     const raf = requestAnimationFrame(() => map.invalidateSize())
 
     return () => {
@@ -85,18 +87,16 @@ export function MapPage() {
     }
   }, [viewMode])
 
-  // Render dynamic markers & glowing freight corridors
+  // Render dynamic markers, glowing freight corridors & lightweight spatial clustering at zoom < 8
   useEffect(() => {
     const group = layerGroupRef.current
     if (!group || viewMode !== 'map') return
     group.clearLayers()
 
+    // Always draw subtle freight corridors from Agra origin to APMC Mandis
     filtered.forEach((loc) => {
-      const color = loc.live_status === 'CRITICAL' ? '#ff3b30' : CAT_COLOR[loc.category] ?? '#38f9d7'
-      const isSelected = selected?.loc_id === loc.loc_id
-
-      // Freight corridor polyline from Agra pilot origin to APMC Mandis
       if (loc.category === 'APMC Mandi') {
+        const isSelected = selected?.loc_id === loc.loc_id
         L.polyline([origin, [loc.lat, loc.lon]], {
           color: '#b4ff39',
           weight: isSelected ? 3 : 1.5,
@@ -104,25 +104,71 @@ export function MapPage() {
           dashArray: '6 8',
         }).addTo(group)
       }
+    })
 
-      const markerHtml = `
-        <div style="
-          width:${isSelected ? 22 : 15}px;
-          height:${isSelected ? 22 : 15}px;
-          border-radius:9999px;
-          background:${color};
-          border:2.5px solid #040608;
-          box-shadow:0 0 ${isSelected ? 24 : 14}px ${color};
-          transition:all 200ms ease;
-        "></div>
-      `
+    const shouldCluster = mapZoom < 8 && filtered.length > 6
+    if (shouldCluster) {
+      const buckets = new Map<string, MapLocation[]>()
+      filtered.forEach((loc) => {
+        const key = `${Math.round(loc.lat / 0.4)}:${Math.round(loc.lon / 0.4)}`
+        const list = buckets.get(key)
+        if (list) list.push(loc)
+        else buckets.set(key, [loc])
+      })
+      buckets.forEach((nodes) => {
+        if (nodes.length === 1) {
+          const loc = nodes[0]
+          const color = loc.live_status === 'CRITICAL' ? '#ff3b30' : CAT_COLOR[loc.category] ?? '#38f9d7'
+          const isSelected = selected?.loc_id === loc.loc_id
+          const icon = L.divIcon({
+            html: `<div style="width:${isSelected ? 22 : 15}px;height:${isSelected ? 22 : 15}px;border-radius:9999px;background:${color};border:2.5px solid #040608;box-shadow:0 0 ${isSelected ? 20 : 10}px ${color};"></div>`,
+            className: 'sheetsetu-map-pin',
+            iconSize: [isSelected ? 22 : 15, isSelected ? 22 : 15],
+            iconAnchor: [isSelected ? 11 : 7.5, isSelected ? 11 : 7.5],
+          })
+          const marker = L.marker([loc.lat, loc.lon], { icon }).addTo(group)
+          marker.bindTooltip(
+            `<div style="font-family:JetBrains Mono,monospace;font-size:11px;"><strong>${loc.name}</strong><br/>${loc.category} · ${loc.district}</div>`,
+            { direction: 'top', offset: [0, -10] },
+          )
+          marker.on('click', () => {
+            setSelected(loc)
+            mapRef.current?.flyTo([loc.lat, loc.lon], Math.max(mapRef.current.getZoom(), 9), { duration: 0.55 })
+          })
+        } else {
+          const lat = nodes.reduce((s, n) => s + n.lat, 0) / nodes.length
+          const lon = nodes.reduce((s, n) => s + n.lon, 0) / nodes.length
+          const hasCrit = nodes.some((n) => n.live_status === 'CRITICAL')
+          const cColor = hasCrit ? '#ff3b30' : '#38f9d7'
+          const icon = L.divIcon({
+            html: `<div style="width:34px;height:34px;border-radius:9999px;background:rgba(4,6,8,0.88);border:2.5px solid ${cColor};color:#fff;font-family:JetBrains Mono,monospace;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 0 18px ${cColor}66;">${nodes.length}</div>`,
+            className: 'sheetsetu-map-pin',
+            iconSize: [34, 34],
+            iconAnchor: [17, 17],
+          })
+          const marker = L.marker([lat, lon], { icon }).addTo(group)
+          marker.bindTooltip(
+            `<div style="font-family:JetBrains Mono,monospace;font-size:11px;"><strong>${nodes.length} nodes clustered</strong><br/>Click to zoom &amp; expand</div>`,
+            { direction: 'top', offset: [0, -14] },
+          )
+          marker.on('click', () => {
+            mapRef.current?.flyTo([lat, lon], 10, { duration: 0.6 })
+          })
+        }
+      })
+      return
+    }
+
+    filtered.forEach((loc) => {
+      const color = loc.live_status === 'CRITICAL' ? '#ff3b30' : CAT_COLOR[loc.category] ?? '#38f9d7'
+      const isSelected = selected?.loc_id === loc.loc_id
+      const markerHtml = `<div style="width:${isSelected ? 22 : 15}px;height:${isSelected ? 22 : 15}px;border-radius:9999px;background:${color};border:2.5px solid #040608;box-shadow:0 0 ${isSelected ? 20 : 10}px ${color};"></div>`
       const icon = L.divIcon({
         html: markerHtml,
         className: 'sheetsetu-map-pin',
         iconSize: [isSelected ? 22 : 15, isSelected ? 22 : 15],
         iconAnchor: [isSelected ? 11 : 7.5, isSelected ? 11 : 7.5],
       })
-
       const marker = L.marker([loc.lat, loc.lon], { icon }).addTo(group)
       marker.bindTooltip(
         `<div style="font-family:JetBrains Mono,monospace;font-size:11px;"><strong>${loc.name}</strong><br/>${loc.category} · ${loc.district}</div>`,
@@ -130,10 +176,10 @@ export function MapPage() {
       )
       marker.on('click', () => {
         setSelected(loc)
-        mapRef.current?.flyTo([loc.lat, loc.lon], Math.max(mapRef.current.getZoom(), 9), { duration: 0.7 })
+        mapRef.current?.flyTo([loc.lat, loc.lon], Math.max(mapRef.current.getZoom(), 9), { duration: 0.55 })
       })
     })
-  }, [filtered, selected, origin, viewMode])
+  }, [filtered, selected, origin, viewMode, mapZoom])
 
   const locateMe = () => {
     if (!navigator.geolocation) {

@@ -17,7 +17,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Request, Response, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
@@ -86,6 +86,16 @@ SIM_STATE: Dict[str, Any] = {
 
 rsl_engine: RSLEngine | None = None
 forecast_engine: MandiForecastEngine | None = None
+_STATE_VERSION = 0
+_PORTFOLIO_CACHE: Dict[tuple[int, float, float, float, float], Dict[str, Any]] = {}
+_METRICS_CACHE: Optional[Dict[str, Any]] = None
+_SAMPLE_SCAN_CACHE: Dict[str, Dict[str, Any]] = {}
+
+
+def _bump_state() -> None:
+    global _STATE_VERSION
+    _STATE_VERSION += 1
+    _PORTFOLIO_CACHE.clear()
 
 
 def _ensure_engines() -> None:
@@ -151,12 +161,17 @@ def _evaluate_portfolio(risk_aversion_override: Optional[float] = None) -> Dict[
     _ensure_engines()
     assert rsl_engine is not None and forecast_engine is not None
 
-    chambers = fetch_chambers()
-    lots = fetch_lots()
     outage_h = float(SIM_STATE["outage_hours"])
     ambient_c = float(SIM_STATE["ambient_temp_c"])
     crash_pct = float(SIM_STATE["mandi_crash_pct"])
-    risk_aversion = float(risk_aversion_override if risk_aversion_override is not None else SIM_STATE["risk_aversion"])
+    risk_aversion = round(float(risk_aversion_override if risk_aversion_override is not None else SIM_STATE["risk_aversion"]), 2)
+    cache_key = (_STATE_VERSION, outage_h, ambient_c, crash_pct, risk_aversion)
+    cached = _PORTFOLIO_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+
+    chambers = fetch_chambers()
+    lots = fetch_lots()
 
     chamber_map: Dict[str, Dict[str, Any]] = {}
     for ch in chambers:
@@ -264,7 +279,7 @@ def _evaluate_portfolio(risk_aversion_override: Optional[float] = None) -> Dict[
         for m, spec in MANDI_SPECS.items()
     ]
 
-    return {
+    result = {
         "scenario": {**SIM_STATE, "risk_aversion": risk_aversion},
         "kpis": {
             "total_lots": len(evaluated_lots),
@@ -282,6 +297,10 @@ def _evaluate_portfolio(risk_aversion_override: Optional[float] = None) -> Dict[
         "mandis": mandi_list,
         "forecasts": forecasts,
     }
+    if len(_PORTFOLIO_CACHE) >= 16:
+        _PORTFOLIO_CACHE.clear()
+    _PORTFOLIO_CACHE[cache_key] = result
+    return result
 
 
 # ---------- Pydantic Models ----------
@@ -402,6 +421,7 @@ def add_lot(payload: NewLotPayload, user: Optional[Dict[str, Any]] = Depends(opt
         curing_days=payload.curing_days,
         quality_score=payload.quality_score,
     )
+    _bump_state()
     add_notification("info", f"New Lot Registered: {created['lot_id']}", f"{created['farmer_name']} ({created['variety']}, {created['bags_50kg']} bags) added to {created['chamber_id']}.", lot_id=created["lot_id"])
     log_audit(user["user_id"] if user else "demo-operator", user["email"] if user else "operator@local", "lot.created", "lot", created["lot_id"], f"Added {created['qty_qtl']} qtl to {created['chamber_id']}")
     return {"lot": created, "dashboard": _evaluate_portfolio()}
@@ -424,6 +444,7 @@ def move_lot(lot_id: str, payload: MoveLotPayload, user: Optional[Dict[str, Any]
     moved = move_lot_to_chamber(lot_id, payload.target_chamber_id)
     if not moved:
         raise HTTPException(status_code=404, detail="Target chamber not found.")
+    _bump_state()
     after_board = _evaluate_portfolio()
     after_lot = next((l for l in after_board["lots"] if l["lot_id"] == lot_id), None)
     rsl_delta = round((after_lot["rsl_days"] - before_lot["rsl_days"]) if after_lot else 0.0, 1)
@@ -464,11 +485,15 @@ def health() -> Dict[str, Any]:
 
 
 @app.get("/api/metrics")
-def get_metrics() -> Dict[str, Any]:
-    p = ARTIFACTS_DIR / "metrics.json"
-    if not p.exists():
-        raise HTTPException(status_code=404, detail="metrics.json not found")
-    return json.loads(p.read_text(encoding="utf-8"))
+def get_metrics(response: Response) -> Dict[str, Any]:
+    global _METRICS_CACHE
+    if _METRICS_CACHE is None:
+        p = ARTIFACTS_DIR / "metrics.json"
+        if not p.exists():
+            raise HTTPException(status_code=404, detail="metrics.json not found")
+        _METRICS_CACHE = json.loads(p.read_text(encoding="utf-8"))
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return _METRICS_CACHE
 
 
 @app.get("/api/map/locations")
@@ -545,30 +570,41 @@ def get_forecast(market: str) -> Dict[str, Any]:
 
 
 @app.get("/api/samples")
-def list_sample_crates() -> List[Dict[str, str]]:
+def list_sample_crates(response: Response) -> List[Dict[str, str]]:
     labels = {
         "healthy_chipsona.png": ("Healthy Chipsona-1", "Uniform processing grade, zero rot/greening"),
         "greened_lot.png": ("Greened / Solanine Lot", "Chlorophyll exposure — grade downgrade risk"),
         "sprouted_bahar.png": ("Sprouted Kufri Bahar", "Dormancy broken — urgent FEFO dispatch"),
         "bruised_rot_lot.png": ("Bruised & Soft-Rot Lot", "Severe lesions — divert to B2B starch floor"),
     }
+    response.headers["Cache-Control"] = "public, max-age=300"
     return [{"id": f, "title": t, "description": d, "url": f"/api/samples/{f}"} for f, (t, d) in labels.items() if (SAMPLES_DIR / f).exists()]
 
 
 @app.get("/api/samples/{sample_id}")
-def get_sample_image(sample_id: str):
-    path = SAMPLES_DIR / Path(sample_id).name
-    if not path.exists():
+def get_sample_image(sample_id: str, request: Request):
+    base = SAMPLES_DIR / Path(sample_id).name
+    if not base.exists():
         raise HTTPException(status_code=404, detail="Sample not found")
-    return FileResponse(path, media_type="image/png")
+    accept = request.headers.get("accept", "")
+    webp_path = base.with_suffix(".webp")
+    headers = {"Cache-Control": "public, max-age=86400", "Vary": "Accept"}
+    if "image/webp" in accept and webp_path.exists():
+        return FileResponse(webp_path, media_type="image/webp", headers=headers)
+    return FileResponse(base, media_type="image/png", headers=headers)
 
 
 @app.post("/api/scan/sample/{sample_id}")
 def scan_sample(sample_id: str) -> Dict[str, Any]:
-    path = SAMPLES_DIR / Path(sample_id).name
+    name = Path(sample_id).name
+    if name in _SAMPLE_SCAN_CACHE:
+        return _SAMPLE_SCAN_CACHE[name]
+    path = SAMPLES_DIR / name
     if not path.exists():
         raise HTTPException(status_code=404, detail="Sample not found")
-    return {"source": sample_id, **inspect_sample_file(path)}
+    payload = {"source": name, **inspect_sample_file(path)}
+    _SAMPLE_SCAN_CACHE[name] = payload
+    return payload
 
 
 @app.post("/api/scan")
@@ -591,6 +627,7 @@ def apply_scan(lot_id: str, payload: ApplyScanPayload, user: Optional[Dict[str, 
     updated = update_lot_quality(lot_id, payload.quality_score, payload.grade, payload.note)
     if not updated:
         raise HTTPException(status_code=404, detail=f"Lot '{lot_id}' not found")
+    _bump_state()
     add_notification("warning" if payload.quality_score < 65 else "info", f"CV Scan Applied to {lot_id}", f"Grade → {payload.grade} ({payload.quality_score}/100). RSL & LP updated.", lot_id=lot_id)
     if user:
         log_audit(user["user_id"], user["email"], "lot.cv_scan_applied", "lot", lot_id, f"Grade {payload.grade} ({payload.quality_score})")
@@ -612,6 +649,7 @@ def simulate_outage(payload: OutagePayload) -> Dict[str, Any]:
     SIM_STATE["outage_hours"] = round(payload.outage_hours, 1)
     SIM_STATE["ambient_temp_c"] = round(payload.ambient_temp_c, 1)
     SIM_STATE["active_scenario"] = f"UPPCL Outage ({payload.outage_hours:.0f}h @ {payload.ambient_temp_c:.0f}°C Ambient)"
+    _bump_state()
     board = _evaluate_portfolio()
     add_notification("critical", f"Power Outage Simulated ({payload.outage_hours:.0f}h @ {payload.ambient_temp_c:.0f}°C)", f"Avg RSL {board['kpis']['avg_rsl_days']}d · {board['kpis']['critical_lots']} critical lots.")
     return board
@@ -621,6 +659,7 @@ def simulate_outage(payload: OutagePayload) -> Dict[str, Any]:
 def simulate_crash(payload: CrashPayload) -> Dict[str, Any]:
     SIM_STATE["mandi_crash_pct"] = round(payload.mandi_crash_pct, 1)
     SIM_STATE["active_scenario"] = f"Mandi Glut Crash (-{payload.mandi_crash_pct:.0f}% Spot & Forward)"
+    _bump_state()
     board = _evaluate_portfolio()
     add_notification("critical", f"Mandi Crash Simulated (-{payload.mandi_crash_pct:.0f}%)", f"{board['kpis']['critical_lots']} lots in critical abandonment zone.")
     return board
@@ -630,6 +669,7 @@ def simulate_crash(payload: CrashPayload) -> Dict[str, Any]:
 def reset_simulation() -> Dict[str, Any]:
     SIM_STATE.update({"outage_hours": 0.0, "ambient_temp_c": 34.0, "mandi_crash_pct": 0.0, "risk_aversion": 0.35, "active_scenario": "Baseline · Normal Agra Operation"})
     init_db(force_reseed=True)
+    _bump_state()
     add_notification("info", "Simulation Reset to Baseline", "All 6 chambers and 60 lots restored.")
     return _evaluate_portfolio()
 
@@ -938,6 +978,7 @@ def admin_save_settings(updates: Dict[str, str], admin: Dict[str, Any] = Depends
                 raise ValueError()
             SIM_STATE["risk_aversion"] = round(rv, 2)
             filtered["default_risk_aversion"] = str(SIM_STATE["risk_aversion"])
+            _bump_state()
         except ValueError:
             raise HTTPException(status_code=400, detail="default_risk_aversion must be between 0.0 and 1.0.")
     saved = update_system_settings(filtered)

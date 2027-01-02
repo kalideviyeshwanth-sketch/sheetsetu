@@ -1,23 +1,38 @@
-import { ReactNode, useEffect, useRef, useState } from 'react'
+import { memo, ReactNode, useEffect, useRef, useState } from 'react'
 import { Chamber, Lot, MandiSummary } from '../types'
 
 /**
- * Ambient cursor-tracking illumination & precision trailing ring
+ * Ambient cursor-tracking illumination & precision trailing ring (0% idle CPU!)
  */
-export function CursorFX() {
+export const CursorFX = memo(function CursorFX() {
   const ringRef = useRef<HTMLDivElement>(null)
   const dotRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return
-    const mq = window.matchMedia('(pointer: fine)')
-    if (!mq.matches) return
+    if (!window.matchMedia('(pointer: fine)').matches) return
+    if (document.documentElement.classList.contains('lite-fx')) return
 
     let tx = window.innerWidth * 0.5
     let ty = window.innerHeight * 0.35
     let rx = tx
     let ry = ty
     let raf = 0
+
+    const step = () => {
+      const dx = tx - rx
+      const dy = ty - ry
+      rx += dx * 0.16
+      ry += dy * 0.16
+      if (ringRef.current) {
+        ringRef.current.style.transform = `translate3d(${rx - 18}px, ${ry - 18}px, 0)`
+      }
+      if (Math.abs(dx) > 0.25 || Math.abs(dy) > 0.25) {
+        raf = requestAnimationFrame(step)
+      } else {
+        raf = 0
+      }
+    }
 
     const onMove = (e: MouseEvent) => {
       tx = e.clientX
@@ -27,22 +42,15 @@ export function CursorFX() {
       if (dotRef.current) {
         dotRef.current.style.transform = `translate3d(${tx - 3}px, ${ty - 3}px, 0)`
       }
-    }
-
-    const loop = () => {
-      rx += (tx - rx) * 0.14
-      ry += (ty - ry) * 0.14
-      if (ringRef.current) {
-        ringRef.current.style.transform = `translate3d(${rx - 18}px, ${ry - 18}px, 0)`
+      if (!raf) {
+        raf = requestAnimationFrame(step)
       }
-      raf = requestAnimationFrame(loop)
     }
 
     window.addEventListener('mousemove', onMove, { passive: true })
-    raf = requestAnimationFrame(loop)
     return () => {
       window.removeEventListener('mousemove', onMove)
-      cancelAnimationFrame(raf)
+      if (raf) cancelAnimationFrame(raf)
     }
   }, [])
 
@@ -61,11 +69,7 @@ export function CursorFX() {
       />
     </>
   )
-}
-
-/**
- * Magnetic button pulling gently toward cursor on hover
- */
+})
 interface MagneticProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   strength?: number
   children: ReactNode
@@ -114,7 +118,7 @@ interface TiltCardProps {
   onClick?: () => void
 }
 
-export function TiltCard({ children, className = '', spotColor = 'rgba(180,255,57,0.13)', maxTilt = 5, onClick }: TiltCardProps) {
+export const TiltCard = memo(function TiltCard({ children, className = '', spotColor = 'rgba(180,255,57,0.13)', maxTilt = 5, onClick }: TiltCardProps) {
   const ref = useRef<HTMLDivElement>(null)
 
   const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -148,7 +152,7 @@ export function TiltCard({ children, className = '', spotColor = 'rgba(180,255,5
       {children}
     </div>
   )
-}
+})
 
 /**
  * Scroll-triggered entrance wrapper using IntersectionObserver
@@ -187,7 +191,7 @@ export function Reveal({ children, delayMs = 0, className = '' }: { children: Re
 /**
  * Animated SVG circular telemetry ring
  */
-export function RadialGauge({
+export const RadialGauge = memo(function RadialGauge({
   value,
   max = 100,
   size = 86,
@@ -232,12 +236,12 @@ export function RadialGauge({
       </div>
     </div>
   )
-}
+})
 
 /**
  * Hero 3D floating glassmorphic Cold-Storage Chamber Core driven by LIVE lot states
  */
-export function HeroCryoCore({
+export const HeroCryoCore = memo(function HeroCryoCore({
   chambers,
   lots,
   stressed,
@@ -251,13 +255,26 @@ export function HeroCryoCore({
   const [rot, setRot] = useState({ x: 56, z: -34 })
 
   useEffect(() => {
+    if (typeof window.matchMedia !== 'function' || !window.matchMedia('(pointer: fine)').matches) return
+    if (document.documentElement.classList.contains('lite-fx')) return
+    let raf = 0
+    let nx = 0
+    let ny = 0
     const onMove = (e: MouseEvent) => {
-      const nx = e.clientX / window.innerWidth - 0.5
-      const ny = e.clientY / window.innerHeight - 0.5
-      setRot({ x: 56 - ny * 12, z: -34 + nx * 18 })
+      nx = e.clientX / window.innerWidth - 0.5
+      ny = e.clientY / window.innerHeight - 0.5
+      if (!raf) {
+        raf = requestAnimationFrame(() => {
+          setRot({ x: 56 - ny * 12, z: -34 + nx * 18 })
+          raf = 0
+        })
+      }
     }
     window.addEventListener('mousemove', onMove, { passive: true })
-    return () => window.removeEventListener('mousemove', onMove)
+    return () => {
+      window.removeEventListener('mousemove', onMove)
+      if (raf) cancelAnimationFrame(raf)
+    }
   }, [])
 
   const slices = chambers.length > 0 ? chambers.slice(0, 4) : null
@@ -368,12 +385,12 @@ export function HeroCryoCore({
       </div>
     </div>
   )
-}
+})
 
 /**
  * Infinite kinetic ticker powered by real mandi & system metrics
  */
-export function TelemetryTicker({ mandis, stressed, scenarioLabel }: { mandis: MandiSummary[]; stressed: boolean; scenarioLabel: string }) {
+export const TelemetryTicker = memo(function TelemetryTicker({ mandis, stressed, scenarioLabel }: { mandis: MandiSummary[]; stressed: boolean; scenarioLabel: string }) {
   const items = [
     `STATUS // ${scenarioLabel.toUpperCase()}`,
     ...mandis.map((m) => `${m.market.replace('Delhi ', '').toUpperCase()} SPOT ₹${Math.round(m.spot_qtl)}/QTL`),
@@ -397,4 +414,4 @@ export function TelemetryTicker({ mandis, stressed, scenarioLabel }: { mandis: M
       </div>
     </div>
   )
-}
+})

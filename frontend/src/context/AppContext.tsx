@@ -1,6 +1,29 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { api, getStoredToken, setStoredToken } from '../api'
 import { DashboardPayload, DispatchLog, NotificationItem, TelemetryTick, User, UserPreferences } from '../types'
+
+const DASH_CACHE_KEY = 'sheetsetu_dash_snapshot_v1'
+const DASH_CACHE_TTL_MS = 10 * 60 * 1000
+
+function loadCachedDashboard(): DashboardPayload | null {
+  try {
+    const raw = sessionStorage.getItem(DASH_CACHE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { ts: number; payload: DashboardPayload }
+    if (!parsed?.payload?.lots || Date.now() - parsed.ts > DASH_CACHE_TTL_MS) return null
+    return parsed.payload
+  } catch {
+    return null
+  }
+}
+
+function saveCachedDashboard(payload: DashboardPayload): void {
+  try {
+    sessionStorage.setItem(DASH_CACHE_KEY, JSON.stringify({ ts: Date.now(), payload }))
+  } catch {
+    // quota full or disabled — non-fatal
+  }
+}
 
 export interface ToastItem {
   id: number
@@ -8,13 +31,18 @@ export interface ToastItem {
   text: string
 }
 
+interface TelemetryCtx {
+  wsConnected: boolean
+  liveTick: TelemetryTick | null
+}
+
+const TelemetryContext = createContext<TelemetryCtx>({ wsConnected: false, liveTick: null })
+
 interface AppCtx {
   data: DashboardPayload | null
   error: string | null
   loading: boolean
   busySim: boolean
-  wsConnected: boolean
-  liveTick: TelemetryTick | null
   user: User | null
   preferences: UserPreferences
   authReady: boolean
@@ -59,9 +87,10 @@ const DEFAULT_PREFS: UserPreferences = {
 const AppContext = createContext<AppCtx | null>(null)
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<DashboardPayload | null>(null)
+  const [initialSnap] = useState<DashboardPayload | null>(() => loadCachedDashboard())
+  const [data, setData] = useState<DashboardPayload | null>(initialSnap)
   const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!initialSnap)
   const [busySim, setBusySim] = useState(false)
   const [wsConnected, setWsConnected] = useState(false)
   const [liveTick, setLiveTick] = useState<TelemetryTick | null>(null)
@@ -156,7 +185,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const refreshDashboard = useCallback(async () => {
-    setLoading(true)
+    setLoading((prev) => prev)
     const delays = [0, 1500, 3000, 5000]
     let lastErr: unknown = null
     for (let i = 0; i < delays.length; i++) {
@@ -166,6 +195,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         const res = await api.dashboard()
         setData(res)
+        saveCachedDashboard(res)
         setError(null)
         setLoading(false)
         return
@@ -198,7 +228,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     boot()
   }, [refreshDashboard, refreshBookmarks, refreshNotifications, refreshDispatchLogs])
 
-  // Live WebSocket telemetry stream (guarded for strict mobile/in-app browsers)
+  // Live WebSocket telemetry stream (isolated context + pauses when tab is hidden to save battery & CPU)
   useEffect(() => {
     if (typeof WebSocket === 'undefined') return
     const envWsBase = (import.meta.env.VITE_WS_BASE as string | undefined)?.replace(/\/+$/, '')
@@ -209,15 +239,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     let disposed = false
     let attempts = 0
 
+    const closeWs = () => {
+      if (timer) window.clearTimeout(timer)
+      timer = undefined
+      if (ws) {
+        const old = ws
+        ws = null
+        try {
+          old.onclose = null
+          old.close()
+        } catch {
+          // ignore
+        }
+      }
+      setWsConnected(false)
+    }
+
     const scheduleReconnect = () => {
-      if (disposed || attempts >= 8) return
+      if (disposed || document.hidden || attempts >= 8) return
       const waitMs = Math.min(15000, 3500 * Math.pow(1.4, attempts))
       attempts += 1
       timer = window.setTimeout(connect, waitMs)
     }
 
     const connect = () => {
-      if (disposed) return
+      if (disposed || document.hidden || ws) return
       try {
         ws = new WebSocket(wsUrl)
       } catch {
@@ -240,19 +286,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setWsConnected(false)
       }
       ws.onclose = () => {
+        ws = null
         setWsConnected(false)
         scheduleReconnect()
       }
     }
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        closeWs()
+      } else {
+        attempts = 0
+        connect()
+      }
+    }
+
+    document.addEventListener('visibilitychange', onVisibility)
     connect()
     return () => {
       disposed = true
-      if (timer) window.clearTimeout(timer)
-      try {
-        ws?.close()
-      } catch {
-        // ignore
-      }
+      document.removeEventListener('visibilitychange', onVisibility)
+      closeWs()
     }
   }, [])
 
@@ -402,48 +456,68 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
   }, [])
 
+  const setDashboardData = useCallback((d: DashboardPayload) => {
+    setData(d)
+    saveCachedDashboard(d)
+  }, [])
+
+  const appValue = useMemo<AppCtx>(
+    () => ({
+      data,
+      error,
+      loading,
+      busySim,
+      user,
+      preferences,
+      authReady,
+      bookmarks,
+      recentViews,
+      notifications,
+      unreadCount,
+      dispatchLogs,
+      commandOpen,
+      setCommandOpen,
+      theme,
+      toggleTheme,
+      refreshDashboard,
+      setDashboardData,
+      runOutage,
+      runCrash,
+      resetSim,
+      toggleBookmark,
+      refreshNotifications,
+      markNotifsRead,
+      refreshDispatchLogs,
+      approveDispatch,
+      loginWithToken,
+      signInDemo,
+      logout,
+      setUser,
+      savePreferences,
+      toast,
+      toasts,
+      dismissToast,
+    }),
+    [
+      data, error, loading, busySim, user, preferences, authReady, bookmarks,
+      recentViews, notifications, unreadCount, dispatchLogs, commandOpen, theme,
+      toggleTheme, refreshDashboard, setDashboardData, runOutage, runCrash, resetSim,
+      toggleBookmark, refreshNotifications, markNotifsRead, refreshDispatchLogs,
+      approveDispatch, loginWithToken, signInDemo, logout, savePreferences, toast,
+      toasts, dismissToast,
+    ],
+  )
+
+  const telemetryValue = useMemo<TelemetryCtx>(
+    () => ({ wsConnected, liveTick }),
+    [wsConnected, liveTick],
+  )
+
   return (
-    <AppContext.Provider
-      value={{
-        data,
-        error,
-        loading,
-        busySim,
-        wsConnected,
-        liveTick,
-        user,
-        preferences,
-        authReady,
-        bookmarks,
-        recentViews,
-        notifications,
-        unreadCount,
-        dispatchLogs,
-        commandOpen,
-        setCommandOpen,
-        theme,
-        toggleTheme,
-        refreshDashboard,
-        setDashboardData: setData,
-        runOutage,
-        runCrash,
-        resetSim,
-        toggleBookmark,
-        refreshNotifications,
-        markNotifsRead,
-        refreshDispatchLogs,
-        approveDispatch,
-        loginWithToken,
-        signInDemo,
-        logout,
-        setUser,
-        savePreferences,
-        toast,
-        toasts,
-        dismissToast,
-      }}
-    >
-      {children}
+    <AppContext.Provider value={appValue}>
+      <TelemetryContext.Provider value={telemetryValue}>
+        {children}
+      </TelemetryContext.Provider>
     </AppContext.Provider>
   )
 }
@@ -452,4 +526,8 @@ export function useApp(): AppCtx {
   const ctx = useContext(AppContext)
   if (!ctx) throw new Error('useApp must be used inside AppProvider')
   return ctx
+}
+
+export function useTelemetry(): TelemetryCtx {
+  return useContext(TelemetryContext)
 }

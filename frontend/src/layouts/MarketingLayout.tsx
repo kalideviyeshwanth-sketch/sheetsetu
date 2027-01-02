@@ -1,11 +1,12 @@
 import { ReactNode, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { Menu, Moon, Search, Shield, Snowflake, Sun, X } from 'lucide-react'
-import { useApp } from '../context/AppContext'
+import { useApp, useTelemetry } from '../context/AppContext'
 import { CursorFX, MagneticButton } from '../components/InteractivePrimitives'
 
 export function MarketingLayout({ children }: { children: ReactNode }) {
-  const { data, wsConnected, user, setCommandOpen, theme, toggleTheme } = useApp()
+  const { data, user, setCommandOpen, theme, toggleTheme } = useApp()
+  const { wsConnected } = useTelemetry()
   const [mobileOpen, setMobileOpen] = useState(false)
   const navigate = useNavigate()
 

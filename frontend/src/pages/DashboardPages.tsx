@@ -12,7 +12,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { api } from '../api'
-import { useApp } from '../context/AppContext'
+import { useApp, useTelemetry } from '../context/AppContext'
 import { Lot } from '../types'
 import { DigitalTwin } from '../components/DigitalTwin'
 import { CrateScanner } from '../components/CrateScanner'
@@ -300,7 +300,8 @@ export function DashboardOverviewPage() {
 
 /* ---------- 2. Digital Twin Page (Sliders + New Lot Modal + Emergency Move + B2B) ---------- */
 export function DashboardTwinPage() {
-  const { data, busySim, liveTick, setDashboardData, runOutage, resetSim, refreshNotifications, toast } = useApp()
+  const { data, busySim, setDashboardData, runOutage, resetSim, refreshNotifications, toast } = useApp()
+  const { liveTick } = useTelemetry()
   const [selectedLot, setSelectedLot] = useState<Lot | null>(null)
   const [showAdd, setShowAdd] = useState(false)
   const [outageHours, setOutageHours] = useState(0)

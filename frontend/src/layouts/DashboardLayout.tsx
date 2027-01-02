@@ -26,7 +26,7 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import { useApp } from '../context/AppContext'
+import { useApp, useTelemetry } from '../context/AppContext'
 import { CursorFX, MagneticButton } from '../components/InteractivePrimitives'
 
 const LABELS: Record<string, string> = {
@@ -45,7 +45,6 @@ const LABELS: Record<string, string> = {
 export function DashboardLayout({ children }: { children: ReactNode }) {
   const {
     data,
-    wsConnected,
     busySim,
     runOutage,
     runCrash,
@@ -60,6 +59,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
     theme,
     toggleTheme,
   } = useApp()
+  const { wsConnected } = useTelemetry()
 
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [bellOpen, setBellOpen] = useState(false)

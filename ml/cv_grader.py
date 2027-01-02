@@ -192,7 +192,11 @@ def inspect_crate_image(image_bytes: bytes) -> Dict[str, Any]:
         price_multiplier = 0.62
         recommendation = "High defect/rot load — divert immediately to B2B dehydration/starch floor."
 
-    ok, enc = cv2.imencode(".png", annotated)
+    ok, enc = cv2.imencode(".webp", annotated, [cv2.IMWRITE_WEBP_QUALITY, 82])
+    mime = "image/webp"
+    if not ok:
+        ok, enc = cv2.imencode(".png", annotated)
+        mime = "image/png"
     if not ok:
         raise RuntimeError("Failed to encode annotated CV image.")
     b64_img = base64.b64encode(enc.tobytes()).decode("ascii")
@@ -222,7 +226,7 @@ def inspect_crate_image(image_bytes: bytes) -> Dict[str, Any]:
         "size_distribution": [{"bucket": k, "count": v} for k, v in bins.items()],
         "recommendation": recommendation,
         "engine_note": "OpenCV HSV/LAB contour & morphological defect pipeline (YOLOv8-ready hook)",
-        "annotated_image_b64": f"data:image/png;base64,{b64_img}",
+        "annotated_image_b64": f"data:{mime};base64,{b64_img}",
     }
 
 

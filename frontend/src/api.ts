@@ -41,33 +41,77 @@ export function setStoredToken(token: string | null): void {
   }
 }
 
-async function req<T>(url: string, init: RequestInit = {}): Promise<T> {
+const inflight = new Map<string, Promise<unknown>>()
+const responseCache = new Map<string, { data: unknown; expiresAt: number }>()
+
+export function invalidateApiCache(prefix?: string): void {
+  if (!prefix) {
+    responseCache.clear()
+    return
+  }
+  for (const key of Array.from(responseCache.keys())) {
+    if (key.startsWith(prefix)) responseCache.delete(key)
+  }
+}
+
+async function req<T>(url: string, init: RequestInit = {}, cacheTtlMs = 0): Promise<T> {
+  const method = (init.method ?? 'GET').toUpperCase()
   const token = getStoredToken()
-  const headers = new Headers(init.headers)
-  if (token && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${token}`)
-  }
-  const hasAbort = typeof AbortController !== 'undefined' && !init.signal
-  const ctrl = hasAbort ? new AbortController() : null
-  const timer = ctrl ? window.setTimeout(() => ctrl.abort(), 45000) : undefined
-  let res: Response
-  try {
-    res = await fetch(url, { ...init, headers, signal: init.signal ?? ctrl?.signal })
-  } finally {
-    if (timer !== undefined) window.clearTimeout(timer)
-  }
-  if (!res.ok) {
-    let msg = `HTTP ${res.status}`
-    try {
-      const data = await res.json()
-      if (data?.detail) msg = String(data.detail)
-    } catch {
-      const text = await res.text()
-      if (text) msg = text
+  const cacheKey = `${method}:${url}:${token ? 'auth' : 'anon'}`
+
+  if (method === 'GET' && cacheTtlMs > 0) {
+    const hit = responseCache.get(cacheKey)
+    if (hit && hit.expiresAt > Date.now()) {
+      return hit.data as T
     }
-    throw new Error(msg)
   }
-  return res.json() as Promise<T>
+
+  if (method === 'GET' && !init.signal) {
+    const existing = inflight.get(cacheKey)
+    if (existing) return existing as Promise<T>
+  }
+
+  const exec = (async (): Promise<T> => {
+    const headers = new Headers(init.headers)
+    if (token && !headers.has('Authorization')) {
+      headers.set('Authorization', `Bearer ${token}`)
+    }
+    const hasAbort = typeof AbortController !== 'undefined' && !init.signal
+    const ctrl = hasAbort ? new AbortController() : null
+    const timer = ctrl ? window.setTimeout(() => ctrl.abort(), 45000) : undefined
+    let res: Response
+    try {
+      res = await fetch(url, { ...init, headers, signal: init.signal ?? ctrl?.signal })
+    } finally {
+      if (timer !== undefined) window.clearTimeout(timer)
+    }
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`
+      try {
+        const data = await res.json()
+        if (data?.detail) msg = String(data.detail)
+      } catch {
+        const text = await res.text()
+        if (text) msg = text
+      }
+      throw new Error(msg)
+    }
+    const parsed = (await res.json()) as T
+    if (method === 'GET' && cacheTtlMs > 0) {
+      responseCache.set(cacheKey, { data: parsed, expiresAt: Date.now() + cacheTtlMs })
+    }
+    return parsed
+  })()
+
+  if (method === 'GET' && !init.signal) {
+    inflight.set(cacheKey, exec)
+    try {
+      return await exec
+    } finally {
+      inflight.delete(cacheKey)
+    }
+  }
+  return exec
 }
 
 export const api = {
@@ -75,41 +119,53 @@ export const api = {
   lotDetail: (lotId: string) =>
     req<{ lot: Lot; advisory: FarmerAdvisory; scenario: ScenarioState }>(`/api/lots/${encodeURIComponent(lotId)}`),
   search: (q: string) => req<SearchResults>(`/api/search?q=${encodeURIComponent(q)}`),
-  metrics: () => req<Record<string, any>>('/api/metrics'),
+  metrics: () => req<Record<string, any>>('/api/metrics', {}, 300_000),
   mapLocations: (category?: string) =>
     req<{ locations: MapLocation[]; corridor_origin: [number, number]; scenario: ScenarioState }>(
       category && category !== 'ALL' ? `/api/map/locations?category=${encodeURIComponent(category)}` : '/api/map/locations',
+      {},
+      30_000,
     ),
   publicContent: (kind?: string) =>
-    req<{ items: CmsItem[] }>(kind ? `/api/content?kind=${encodeURIComponent(kind)}` : '/api/content'),
-  forecast: (market: string) => req<MarketForecast>(`/api/forecast/${encodeURIComponent(market)}`),
-  samples: () => req<SampleCrate[]>('/api/samples'),
+    req<{ items: CmsItem[] }>(kind ? `/api/content?kind=${encodeURIComponent(kind)}` : '/api/content', {}, 120_000),
+  forecast: (market: string) => req<MarketForecast>(`/api/forecast/${encodeURIComponent(market)}`, {}, 60_000),
+  samples: () => req<SampleCrate[]>('/api/samples', {}, 300_000),
   scanSample: (id: string) => req<ScanResult>(`/api/scan/sample/${encodeURIComponent(id)}`, { method: 'POST' }),
   scanFile: (file: File) => {
     const fd = new FormData()
     fd.append('file', file)
     return req<ScanResult>('/api/scan', { method: 'POST', body: fd })
   },
-  applyScan: (lotId: string, quality_score: number, grade: string, note: string) =>
-    req<{ updated_lot: unknown; dashboard: DashboardPayload }>(`/api/lots/${encodeURIComponent(lotId)}/apply-scan`, {
+  applyScan: (lotId: string, quality_score: number, grade: string, note: string) => {
+    invalidateApiCache('GET:/api/map/locations')
+    return req<{ updated_lot: unknown; dashboard: DashboardPayload }>(`/api/lots/${encodeURIComponent(lotId)}/apply-scan`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ quality_score, grade, note }),
-    }),
-  advisory: (lotId: string) => req<FarmerAdvisory>(`/api/advisory/${encodeURIComponent(lotId)}`),
-  simulateOutage: (outage_hours: number, ambient_temp_c = 44) =>
-    req<DashboardPayload>('/api/simulate/outage', {
+    })
+  },
+  advisory: (lotId: string) => req<FarmerAdvisory>(`/api/advisory/${encodeURIComponent(lotId)}`, {}, 15_000),
+  simulateOutage: (outage_hours: number, ambient_temp_c = 44) => {
+    invalidateApiCache('GET:/api/map/locations')
+    return req<DashboardPayload>('/api/simulate/outage', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ outage_hours, ambient_temp_c }),
-    }),
-  simulateCrash: (mandi_crash_pct: number) =>
-    req<DashboardPayload>('/api/simulate/crash', {
+    })
+  },
+  simulateCrash: (mandi_crash_pct: number) => {
+    invalidateApiCache('GET:/api/forecast/')
+    invalidateApiCache('GET:/api/map/locations')
+    return req<DashboardPayload>('/api/simulate/crash', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mandi_crash_pct }),
-    }),
-  resetSim: () => req<DashboardPayload>('/api/simulate/reset', { method: 'POST' }),
+    })
+  },
+  resetSim: () => {
+    invalidateApiCache()
+    return req<DashboardPayload>('/api/simulate/reset', { method: 'POST' })
+  },
 
   // Auth & User Profile
   register: (payload: { full_name: string; email: string; password: string; sheetgrah_name: string; district: string; phone?: string }) =>
@@ -172,19 +228,26 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   adminContent: () => req<{ items: CmsItem[] }>('/api/admin/content'),
-  adminCreateContent: (payload: { title: string; category: string; kind: CmsItem['kind']; status: CmsItem['status']; body: string }) =>
-    req<{ item: CmsItem }>('/api/admin/content', {
+  adminCreateContent: (payload: { title: string; category: string; kind: CmsItem['kind']; status: CmsItem['status']; body: string }) => {
+    invalidateApiCache('GET:/api/content')
+    return req<{ item: CmsItem }>('/api/admin/content', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
-    }),
-  adminUpdateContent: (id: number, payload: { title: string; category: string; kind: CmsItem['kind']; status: CmsItem['status']; body: string }) =>
-    req<{ item: CmsItem }>(`/api/admin/content/${id}`, {
+    })
+  },
+  adminUpdateContent: (id: number, payload: { title: string; category: string; kind: CmsItem['kind']; status: CmsItem['status']; body: string }) => {
+    invalidateApiCache('GET:/api/content')
+    return req<{ item: CmsItem }>(`/api/admin/content/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
-    }),
-  adminDeleteContent: (id: number) => req<{ deleted: boolean }>(`/api/admin/content/${id}`, { method: 'DELETE' }),
+    })
+  },
+  adminDeleteContent: (id: number) => {
+    invalidateApiCache('GET:/api/content')
+    return req<{ deleted: boolean }>(`/api/admin/content/${id}`, { method: 'DELETE' })
+  },
   adminAnalytics: (rangeDays = 30) => req<any>(`/api/admin/analytics?range_days=${rangeDays}`),
   adminAudit: () => req<{ logs: AuditLog[] }>('/api/admin/audit'),
   adminInquiries: () => req<{ inquiries: ContactInquiry[] }>('/api/admin/inquiries'),

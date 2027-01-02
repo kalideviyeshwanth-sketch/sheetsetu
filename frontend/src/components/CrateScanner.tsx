@@ -163,6 +163,8 @@ export function CrateScanner({ lots, preselectedLotId, onApplied }: Props) {
                 <img
                   src={s.url}
                   alt={s.title}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover transition-transform duration-500 hover:scale-110"
                 />
                 {active && (
@@ -208,7 +210,7 @@ export function CrateScanner({ lots, preselectedLotId, onApplied }: Props) {
             </div>
 
             <div className="relative overflow-hidden rounded-[4px] border border-white/15 bg-black">
-              <img src={result.annotated_image_b64} alt="Annotated crate scan" className="w-full h-auto block" />
+              <img src={result.annotated_image_b64} alt="Annotated crate scan" decoding="async" className="w-full h-auto block" />
               {/* Sweeping laser beam */}
               <div className="scan-beam" />
               {/* HUD Corner Reticles */}

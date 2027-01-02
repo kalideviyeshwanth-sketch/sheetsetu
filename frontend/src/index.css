@@ -63,9 +63,9 @@
 .aurora-orb {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(110px);
-  opacity: 0.42;
-  will-change: transform;
+  filter: blur(72px);
+  opacity: 0.36;
+  contain: layout style paint;
 }
 
 .aurora-orb-1 {
@@ -375,19 +375,50 @@
   background: #b4ff39;
 }
 
+.content-vis-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
+}
+
+/* Intelligent low-end device & Data Saver degradation (keeps palette & layout intact!) */
+html.lite-fx .film-grain,
+html.lite-fx .cursor-ambient {
+  display: none !important;
+}
+html.lite-fx .aurora-orb {
+  filter: none !important;
+  opacity: 0.24;
+  animation: none !important;
+}
+html.lite-fx .marquee-track,
+html.lite-fx .cryo-stack,
+html.lite-fx .cryo-ring,
+html.lite-fx .text-cryo-gradient,
+html.lite-fx .text-thermal-gradient {
+  animation: none !important;
+}
+html.lite-fx .glass-panel {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: rgba(11, 15, 22, 0.94);
+}
+html.lite-fx.light-mode .glass-panel {
+  background: rgba(255, 255, 255, 0.96);
+}
+
 @media (max-width: 768px), (hover: none) {
   .film-grain,
   .cursor-ambient {
     display: none !important;
   }
   .aurora-orb {
-    filter: blur(55px);
+    filter: none;
     animation: none !important;
-    opacity: 0.28;
+    opacity: 0.25;
   }
   .glass-panel {
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
 }
 
